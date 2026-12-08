@@ -1,0 +1,81 @@
+﻿Intercompany Onboarding Portal: Data Architecture Mapping
+This document provides a comprehensive overview of the data architecture for the Intercompany Onboarding Portal. It details how fields in the user interface map to the backend Google Sheet master data (PROD - Vendor & Customer Onboarding DB), which fields rely on hardcoded application scripts, and which are strictly free-text or default values.
+
+
+1. Fields Mapped to Google Sheet Master Data
+These fields are populated dynamically via the buildReferenceData_() function in Code.gs. The data is pulled directly from the background Google Sheet (PROD or UAT, depending on the active environment).
+UI Field Name
+	Target Google Sheet Tab
+	Filtering / Dependency Notes
+ 
+	Co. Code (Shipping/Receiving)
+	Ref_CompanyCodeMapping
+	Combines Legal Entities with ONAG, ONMX, and existing relationship data.
+	Site ID
+	Ref_Sites_Warehouses
+	Filtered dynamically based on the selected Co. Code.
+	Warehouse ID
+	Ref_Sites_Warehouses
+	Filtered dynamically based on the selected Co. Code and Site ID.
+	Sales Tax Group
+	Ref_Sales_Tax_Groups
+	Filtered dynamically based on the selected Co. Code.
+	Price Customer/Vendor Group ID
+	Ref_Price_Groups
+	Filtered dynamically based on the selected Co. Code.
+	Cost Center
+	Ref_Dropdowns
+	Master list of all cost centers.
+	Management Country
+	Ref_Dropdowns
+	Read-only. Auto-populates based on the selected Cost Center.
+	Sales Channel
+	Ref_Dropdowns
+	Read-only. Auto-populates based on the selected Cost Center.
+	Currency
+	Ref_Currencies
+	Alphabetized master list of currencies.
+	Payment Terms
+	Ref_Payment_Terms
+	Numerically sorted master list of payment terms.
+	Delivery Mode
+	Ref_Delivery_Modes
+	Alphabetized master list of shipping/transit modes.
+	Forecast Channel ID
+	Ref_Forecast_Channels
+	Alphabetized master list of forecast channels (Customer side only).
+	Invoice Account
+	Ref_CompanyCodeMapping
+	Uses the same dynamic Legal Entity list as Co. Code.
+	Account Code / Vendor Account
+	Ref_CompanyCodeMapping
+	Uses the same dynamic Legal Entity list as Co. Code.
+	
+
+2. Hardcoded Dropdown Fields
+These fields are structured as dropdowns in the UI, but their values are explicitly hardcoded in the application scripts rather than being pulled from a Google Sheet tab.
+* Delivery Terms: Hardcoded in Code.gs.
+   * Values: CIP, DAP, DDP, FCA, FOB
+* Release Threshold Method (Customer Only): Hardcoded directly in the HTML (Index.html).
+   * Values: None, Price, Quantity (Note: "Quantity" automatically maps to "Qty" during DMF export to match D365 schema requirements).
+
+
+3. Free Text & Default Value Fields
+These fields do not validate against PROD master data. They are either completely free-text inputs for the user, or they auto-populate with a hardcoded standard string (which the user can manually overwrite if necessary).
+Requestor Department
+* Customer / Vendor Name: Free text (auto-prefills based on Company Code when creating a draft).
+* Search Name (Alias): Free text (auto-prefills alongside Name).
+* Language ID: Free text (Defaults to en-us).
+* Location Name or Description: Free text.
+* Purpose: Free text (Defaults to Business;Delivery;Invoice).
+* Country (3-char): Free text (Restricted to 3 characters maximum in PROD mode).
+* ZIP Code / Street / City / State Code / County / District: Free text.
+Supply Chain Department
+* Release Threshold (%): Free text (Numeric input).
+Tax Department
+* Tax exempt number: Free text.
+Finance Department
+* Customer / Vendor Group ID: Free text (Defaults to InterCo for Customers, Interco for Vendors).
+* Party Type: Free text (Defaults to Organization).
+* Purchase Order Pool ID (Vendor Only): Free text (Defaults to Bulk).
+* Credit Management Toggle (Customer Only): Boolean On/Off switch (Not text, but saves as Yes/No in export).

@@ -1,0 +1,14 @@
+Hello @here, please find attached the recording and notes from today's session.
+
+I haven't got any additional feedback from this group and no tests were performed by the group so far, so I trust you are happy with the solution. However today's discussions with @andrea.jungo @matthew.rawsthorne and @daniel.azevedo confirmed the need for a UAT-version that @melissa.walker had also raised, and this UAT process will work with no system validation but still include functions' validation. I will add this additional change to the app via a toggle that would enable free-text inputs so Requestor would still be able to download DMF-ready files and submit a ticket for UAT setup.
+
+PROD setup would require a new entry request via the app, which validates vs D365 + collects validation by functions to ensure no wrong master-data makes it into PROD.
+
+I will work on this UAT-related changes in the next week and I should be able to meet Oct 15 date for launch. I am also finalsing the SOP and I will share it with this group before that date.
+
+Please add anyone that could be involved into IC C/V setup to this group as well.
+
+Thanks in advance
+
+ https://drive.google.com/file/d/1yRj0auS_BR1bP_Uqw2BXMd_A414EpeAB/view
+https://docs.google.com/document/d/1eSvWOeDbJBFvZQZ1aJEC2vLfhtNLhfZgiivDfSeKRGM/edit?tab=t.w56kg3jpn54r (edited)

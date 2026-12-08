@@ -1,0 +1,62 @@
+Hi @here,
+
+First off, a huge thank you to everyone who made time to join the app walkthroughs late last week and early this week! Your engagement, questions, and early feedback were incredibly valuable. Please also involve any other stakeholders that you believe should be involved.
+
+Building on those sessions, I have just finalized a massive round of updates, workflow refinements, and bug fixes for the Chain of 2 Requests App (Intercompany Onboarding Portal). We’re now ready for you to jump in, kick the tires, and test the full workflow! Note that any new entries are logged onto a master-data file that is sitting behind the app and can be accessed for viewing.
+
+Next Steps, Go-Live Strategy & Roadmap:
+
+Go-Live Readiness: If no major improvements or blockers are identified during this testing phase, the app will be technically ready for Chain of 2 requests next Monday.
+Gradual Rollout: The actual switch to the new process needs to be carefully planned and communicated to all stakeholders. We cannot just turn off the old process and do a hard cut-over; the transition must be gradual.
+Hands-on Support: To ensure a smooth rollout, I will be providing dedicated support for the first couple of weeks to help stakeholders channel any of their open requests through the new app.
+Other Requests: Any requests outside of the Chain of 2 scope must continue to follow the current "as-is" process for now.
+Chain of 4 Logic: I plan to integrate the Chain of 4 workflow within the next two weeks. I am currently analyzing some potential anomalies in the existing master data to verify them before building the logic into the app (these anomalies have already been shared with the relevant stakeholders for review).
+
+
+:warning:️ Important Note on Environments & Validations: The app is currently operating on PROD data, validating fields against a database connected to D365 (via BigQuery or Parabola). If we decide we also need to use this app to prepare upload files for lower environments (TEST/UAT), I can build in an "Environment Toggle." When active, this toggle would bypass the strict function-specific validations, allowing for faster test data creation and import into D365 via Data Management (DMF).
+
+Here is the complete list of everything that was updated in this latest build:
+
+1. Concurrency, Backend & Performance
+
+Data Collision Protection (Timestamp Syncing): Implemented LockService and Optimistic Concurrency to prevent users from accidentally overwriting each other's work. Also fixed a false-positive conflict error that occurred when saving and validating simultaneously.
+Smart Dropdown Restoration: Fixed an issue where background loading of reference data would wipe out user inputs mid-keystroke. Picklists now update invisibly in the background while safely preserving your active selections.
+Silent Syncing: Closing the modal or validating a section now quietly syncs the dashboard in the background, completely removing jarring screen flashes.
+Array Mapping Fix: Corrected an indexing bug so the app now properly reads "Store Code" to validate IC Suffix IDs.
+
+
+2. UI/UX & Layout Enhancements
+
+Streamlined Intake Form: Removed the "Address Details" block from the initial "Create Draft" popup to speed up request creation.
+Side-by-Side Department Alignment: Restructured the edit modal into a much cleaner layout with horizontal rows grouped by department (Requestor, Supply Chain, Tax, Finance).
+Role-Based Auto-Collapsing: The modal now automatically expands only your relevant department's section and collapses the rest based on your active role.
+Clean Toast Notifications: Replaced disruptive browser popups with modern, sliding toast notifications (e.g., for reassignments and validations).
+Consolidated Assignee Bars: Removed duplicated "Reassign" buttons; reassignment is now managed via a single, clean Assignee bar at the top of each department's section.
+Audit Trail Visibility: Dashboard columns have been renamed and reordered to: Created By, Created On, Updated By, Last Updated (and now include full time stamps).
+"Loading Reference Data" Overlay: Added a soft blur overlay on the dashboard to prevent opening a record before the backend reference data has fully loaded to ensure data integrity.
+
+
+3. Smart Data Entry & Validation Rules
+
+Automated Data Cascading: Customer and Vendor Names inputted during draft creation automatically copy to "Search Name" and "Address Name" to eliminate double data entry.
+ONCH to ONAG Offsetting Logic: If a relationship involves ONCH, the system automatically pre-fills the Invoice Account and Account Code/Vendor Account with ONAG.
+Dynamic Dropdown Conversions: Converted several free-text fields into dynamically filtered dropdowns (Finance Accounts, Tax Groups, Price Groups, Threshold Methods).
+Refined Tax Field Logic: "Sales Tax Group" is now strictly required; "Tax Exempt Number" is optional.
+Compulsory Supply Chain Fields: Made the following fields mandatory for validation: Language ID, Party/Vendor Party Type, Release Threshold (%), Release Threshold Method, and Purchase Order Pool ID.
+Flexible IC Code Prefixes: Shared IC Code validation now seamlessly accepts both ICT_ and ICC_ prefixes.
+
+
+4. D365 Export & Workflow Integrations
+
+Ordered & Contextual File Exports: DMF ZIP export files are now prefixed with sequence numbers and the relevant Company Code (e.g., 01_ONCH_IMP_New_IC_Customer.xlsx) for easier D365 upload mapping.
+Role-Based DMF ZIP Export: Restricted the ability to download the D365 DMF ZIP file strictly to users operating under the "Requestor" or "Full Overview" roles.
+One-Click Email Navigation: Inserted direct, clickable links back to the live app inside all automated email notifications.
+
+
+How to provide feedback: As you run through your test scenarios, please log any bugs, UX issues, or general feedback in our dedicated tracker: :point_right: Chain of 2 App UAT - Feedback Tracker
+
+Note: You'll find instructions on row 1. You can paste screenshot links directly into the designated column, or just create a new tab in that sheet to dump your screenshots.
+
+Let me know if you run into any blocking issues getting access. Thanks for the help!
+
+Federico & The Fox Team :fox_face:

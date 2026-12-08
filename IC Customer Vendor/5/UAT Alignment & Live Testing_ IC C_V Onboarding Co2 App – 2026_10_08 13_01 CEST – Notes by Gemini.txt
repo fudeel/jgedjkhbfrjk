@@ -1,0 +1,672 @@
+﻿Please rate the new Quick notes tab by taking a short survey.
+UAT Alignment & Live Testing: IC C/V Onboarding Co2 App
+
+
+Oct 8, 2026
+Nausicaa Bottan Andrea Jungo Farah Moumene Cilene Germano Federico Politi Andrei Zaharia Daniel Azevedo Brian Behnke Gbenga Ajayi George Nizamis Paulina Białek James Terrell Matti Rawsthorne Christian Marten Lena Lin Henrietta Hetyey-Dóczi Will Cavazzini Melissa Walker Ilja Udler Chiara Rizzo Aaron Eidson Gurinder Cheema Camille Picut Keith Ching Kruthika Deepak Yvonne Meyer Mohamed Amine Chabchoub Klesta Cela Diego Loggiodice Pau Carrion Ametller Sakshi Rajput Marianna Vallazza Lauren Benson Daniela Perdomo
+
+
+Development updates and application demonstrations with environment usage strategies.
+
+
+Intercompany request application workflow and master data integration
+* Federico targeted finalizing the chain of 4 process within 7 to 10 days.
+* The updated application requires requestors to enter only the IC code to automatically identify legal entities.
+* Master data pulls live data directly from BigQuery and Parabola, while delivery modes pull from Looker.
+* The workflow requires mandatory validations from supply chain, tax, and finance functions before generating DMF files.
+* Users create a Jira ticket using the application to track the creation status in D365.
+* Operational attributes undergo daily synchronization and validation against active D365 production parameters.
+
+
+Historical master data migration and naming conventions
+* All customer data from on-CH was fully migrated to on-A using ICT codes to prevent duplicate entries.
+* Daniel confirmed that on-A replaces legacy systems and missing records must be flagged immediately.
+* PO prefixes indicate direct factory shipments rather than standard warehouse routing.
+
+
+Next steps
+* [Federico Politi] Update Price Groups: Clarify the correct price group naming convention for intercompany transactions with the transfer pricing team.
+* [Federico Politi] Automate User Assignment: Develop a user list or master data for the application login to automatically assign users to their respective functional departments.
+* [Federico Politi] Enable UAT Toggle: Implement a toggle in the application to enable free text fields for UAT purposes and allow skipping of production data validation.
+* [Matti Rawsthorne] Demonstrate Financial Imports: Demonstrate the method for importing financial dimensions into Dynamics 365 via data management.
+* [Matti Rawsthorne] Send Dimension Example: Send an example of the financial dimensions field to illustrate the current setup.
+* [Matti Rawsthorne] Identify Address Fields: Review available formats to identify the required address fields and communicate the findings.
+* [Federico Politi] Share Files: Share the customer and vendor files to facilitate a review of the current setup.
+* [Matti Rawsthorne] Share Configuration: Distribute the ideal intercompany relationship configuration to establish a standard for all relationships.
+* [Matti Rawsthorne] Validate Logic: Consult with Melissa to validate the direct shipment relationship logic and share the final determination.
+
+
+
+
+
+
+Want to see more? View the full notes
+Tip: You can always access your full notes from the left sidebar.
+
+
+
+
+
+
+You should review Gemini's notes to make sure they're accurate. Get tips and learn how Gemini takes notes
+Oct 8, 2026
+UAT Alignment & Live Testing: IC C/V Onboarding Co2 App
+Invited Nausicaa Bottan Andrea Jungo Farah Moumene Cilene Germano Federico Politi Andrei Zaharia Daniel Azevedo Brian Behnke Gbenga Ajayi George Nizamis Paulina Białek James Terrell Matti Rawsthorne Christian Marten Lena Lin Henrietta Hetyey-Dóczi Will Cavazzini Melissa Walker Ilja Udler Chiara Rizzo Aaron Eidson Gurinder Cheema Camille Picut Keith Ching Kruthika Deepak Yvonne Meyer Mohamed Amine Chabchoub Klesta Cela Diego Loggiodice Pau Carrion Ametller Sakshi Rajput Marianna Vallazza Lauren Benson Daniela Perdomo
+Attachments UAT Alignment & Live Testing: IC C/V Onboarding Co2 App Chain of 2 App UAT - Feedback Tracker
+Meeting records Transcript Recording 
+
+
+
+
+Summary
+Development updates and application demonstrations with environment usage strategies.
+
+Chain of Four Walkthrough
+Development aims for completion within 10 days with updated bulk download features and label revisions.
+
+Approval and Validation Workflow
+Multi-department validation precedes automated file generation and Jira ticket integration.
+
+Environment Usage and Safeguards
+Discussions explored user acceptance testing strategies and free text toggles for missing data.
+
+
+
+
+Decisions
+Needs Further Discussion
+* Application toggle for UAT free text The team discussed adding a toggle to the intake application to allow free text entry instead of drop-down menus for UAT testing when master data is not yet created in production.
+
+
+
+
+Next steps
+* [Federico Politi] Update Price Groups: Clarify the correct price group naming convention for intercompany transactions with the transfer pricing team.
+* [Federico Politi] Automate User Assignment: Develop a user list or master data for the application login to automatically assign users to their respective functional departments.
+* [Federico Politi] Enable UAT Toggle: Implement a toggle in the application to enable free text fields for UAT purposes and allow skipping of production data validation.
+* [Matti Rawsthorne] Demonstrate Financial Imports: Demonstrate the method for importing financial dimensions into Dynamics 365 via data management.
+* [Matti Rawsthorne] Send Dimension Example: Send an example of the financial dimensions field to illustrate the current setup.
+* [Matti Rawsthorne] Identify Address Fields: Review available formats to identify the required address fields and communicate the findings.
+* [Federico Politi] Share Files: Share the customer and vendor files to facilitate a review of the current setup.
+* [Matti Rawsthorne] Share Configuration: Distribute the ideal intercompany relationship configuration to establish a standard for all relationships.
+* [Matti Rawsthorne] Validate Logic: Consult with Melissa to validate the direct shipment relationship logic and share the final determination.
+
+
+
+
+Details
+Chain of Four Walkthrough and Development Status: Federico Politi provides an update on the chain of four development, stating that they are aiming to finalize it within one week to ten days. The new version addresses bulk download and upload issues raised by Camille by introducing an import button for existing files and open requests, allowing requestors to input only the International Customer code so the app automatically recognizes legal entities for chain of two or chain of four configurations (00:02:01). Federico Politi notes that labels have been updated from customer code to shipping company and receiving company based on received feedback (00:03:33).
+  
+
+________________
+
+
+Intercompany Creation App Demonstration - Store Returns and Address Fields: Federico Politi demonstrates the application process using a French store return scenario directed to a Luxembourg warehouse, explaining that returns from stores originate from legal entities rather than specific store codes (00:05:12). Federico Politi walks through entering zip codes, streets, and vendor details, highlighting that form fields are now collapsible so requestors see expanded fields while users signing with specific roles see only their designated areas to keep the interface clean (00:06:46).
+  
+
+________________
+
+
+Master Data Sources and BigQuery Integration: Federico Politi explains that master data pulls from BigQuery (highlighted in green as trusted databases) or Parabola (highlighted in orange, pulling directly from production), while delivery modes pull from Looker because neither BigQuery nor Parabola contains delivery mode tables (00:08:15). Andrea Jungo asks whether to exclude older data entities like "on", to which Federico Politi clarifies that master data considers only International Customer Transfer codes representing new relations with on CH, while relations with AG must be excluded (00:11:39).
+________________
+
+
+Vendor Naming Conventions and Historical Data Migration: Farah Moumene discusses price group naming conventions, noting that direct vendor transactions use specific naming while intercompany transactions use on CH, suggesting the transfer pricing team updated their naming conventions while others did not. Federico Politi and Matti Rawsthorne suggest these older purchase order prefixes belong to chain of three vendor-to-warehouse shipments (00:13:08). Daniel Azevedo confirms that older entities are obsolete, advising that users should always rely on on CH and flag any missing data (00:14:25).
+________________
+
+
+Forecast Channels, Tax Groups, and Financial Defaults: Federico Politi reviews forecast channels, noting retail uses DTCR with a threshold of 50 and quantity as the release threshold method, alongside delivery mode DAP and Luxembourg stock site configurations. Federico Politi explains that sales tax groups default to France EU and CH EU, while finance rules dictate that invoice and account codes always default to AG even when on CH acts as a middleman, with payment terms defaulting to 90 days (00:15:38).
+________________
+
+
+Multi-Department Approval Workflow and Role-Based UI: Federico Politi outlines the approval workflow where requestors collect information from finance, tax, and supply chain, after which designated departmental approvers validate their respective sections. Daniel Azevedo questions whether incorrect account setups are blocked, and Federico Politi explains that requestors validate first, followed by sequential approvals from supply chain, tax, and finance stakeholders who possess editing rights for incorrect fields (00:18:44) (00:22:55). Federico Politi demonstrates the reassign feature for notifications and notes that department email defaults can be configured based on standard operating procedures (00:20:31) (00:24:25).
+  
+
+________________
+
+
+Post-Validation File Generation and Jira Ticket Integration: Federico Politi explains that once all departments fully validate a request, the requestor receives an email containing a button to download four Data Management Framework ready files for customers, vendors, trading partnerships, and intercompany configurations, with company codes added following Matti Rawsthorne's suggestion (00:26:01). Federico Politi demonstrates a feature where the app generates Jira ticket titles and descriptions, allowing requestors to input the resulting ticket number back into the app to transition the request status to pending creation in Dynamics 365 and eventually to activated (00:28:13).
+  
+
+________________
+
+
+Handling Missing Master Data and Operational Synchronization: Farah Moumene asks how the system handles missing warehouse data not yet created in Dynamics 365, and Federico Politi responds that missing dropdown options indicate data is absent from production. Federico Politi cites the standard operating procedure stating that operational attributes undergo daily synchronization against Dynamics 365 production parameters, making requestors responsible for coordinating with functional owners to finalize prerequisite setups when validation errors occur (00:30:57).
+________________
+
+
+UAT Versus Production Environment Usage and Validation Strategy: Daniel Azevedo and Matti Rawsthorne debate whether the tool should be used for User Acceptance Testing or strictly for production, with Matti Rawsthorne advocating for using the tool to generate files for User Acceptance Testing load to ensure end-to-end testing confidence before moving identical files to production (00:36:46) (00:40:43). Federico Politi notes that the tool currently pulls directly from production data, prompting a discussion led by Andrea Jungo and Federico Politi regarding the accessibility of BigQuery development or User Acceptance Testing environments to mirror production data structures (00:41:34) (00:44:12).
+________________
+
+
+UAT Free Text Toggle and Validation Safeguards: Farah Moumene proposes allowing free text entry in User Acceptance Testing when data is not yet created, provided it still goes through functional validation steps (00:47:18). Federico Politi agrees to implement a User Acceptance Testing toggle that opens fields for free text entry while maintaining validation workflows, enabling requestors to subsequently open tickets for master data creation upon successful User Acceptance Testing review (00:48:48).
+________________
+
+
+Dynamics Data Enforcement and Financial Dimensions Management: Matti Rawsthorne argues that forcing values into Dynamics 365 should generate errors if master data or trade agreements are missing, but Federico Politi explains that Data Management Framework successfully pushes certain fields like price groups even when missing (00:50:14). Federico Politi notes that financial dimensions are excluded from data management uploads and must be filled manually in Dynamics 365, which exposes missing price groups during the saving process (00:51:03).
+________________
+
+
+Address Field Requirements and Relationship Configuration File Sharing: Matti Rawsthorne offers to demonstrate how to populate financial dimensions within a single vendor or customer table field rather than manual entry. Federico Politi requests information on required address fields by legal entity, and Matti Rawsthorne commits to sharing address formats and standardized intercompany relationship configuration files after validating details with Melissa (00:53:52).
+
+
+
+
+You should review Gemini's notes to make sure they're accurate. Get tips and learn how Gemini takes notes
+How is the quality of these specific notes? Take a short survey to let us know your feedback, including how helpful the notes were for your needs.
+Oct 8, 2026
+UAT Alignment & Live Testing: IC C/V Onboarding Co2 App - Transcript
+00:00:39
+
+
+Federico Politi: That's noisy. If it's me,
+Farah Moumene: Is it going to be just you and me?
+Federico Politi: if it's me and you, I will show you the chain of war. Uh, are you alone or Capo is there?
+Farah Moumene: Can you imagine?
+Federico Politi: Uhhuh. She's disappointed with you. Uh,
+Farah Moumene: I told her she had I don't understand she had no she's redoing her garden.
+Federico Politi: yeah. They pat your s***
+Farah Moumene: So the guys
+Federico Politi: on me. Yeah. Well, I guess that we were in a meeting and the guy who was asking her questions. Uh, I'm back home and and the the weather is so s*** compared to Zurich. Andrea.
+Andrea Jungo: Hello. Hey.
+Federico Politi: Hello. Hello.
+Andrea Jungo: Good morning.
+Federico Politi: Hello. I know Daniel will join from the finance team. He told me that we can start in case you're gonna have Andrea a 101 session. That's amazing. Uh Daniel was a bit busy. I think it's going to be 5 to 10 minutes late, but I told him I will be recording.
+
+
+
+
+00:02:01
+
+
+Federico Politi: Actually, I think we are already recording. I don't know. Are we? Uh yeah, it's recording. No, I'm recording now. Okay. I don't know if you were in the walkthroughs already, Andrea. Were you?
+Andrea Jungo: I I was in the previous one. I think um one of them because I think there was two, right?
+Federico Politi: There were three in general and okay I've made some changes based on the
+Andrea Jungo: Okay.
+Federico Politi: feedback which I have uh received and I'm trying also to finalize hopefully within the next like week 10 days the chain of four mainly because chain of four is what we really need. Uh I'm also trying to address some issues that Camille has uh pointed out like the bulk downloads, bulk uploads, etc. So I'm trying to find a way the the app let's say that we have I don't know 30 new IC's. First of all, I'm trying to create an import button where any existing file uh can already be imported into the app. So any open request can already be imported and I have eased the way uh the creation happens.
+
+
+
+
+00:03:33
+
+
+Federico Politi: So instead of the requesttor having to add uh the names, the companies involved etc. In the new version that I'm working on, the requesttor will only need to add the IC code and then the app will recognize the legal entities whether it's a chain of two or chain of four etc. And that's work in progress. So for now I believe that we can quickly uh jump on the on some tests. Let me ste let me share everything. Let me know if it's noisy because I'm back home and my parents and there's cats and dogs and barking, etc. So, let's go. First of all, good job. So this is the more or less the same as you've seen in in the first uh in the first like walk through what I have implemented and changed. For instance, I was told that the labels were not clear. So I changed the labels from ship like from just customer code to shimpy company and receiving company. In the new version that I'm expecting, only this one will need to be filled.
+
+
+
+
+00:05:12
+
+
+Federico Politi: Everything else will come from whatever rule I've set behind. And doesn't make really sense to go through the entire thingy, but because I'm recording, I'd rather do that. So let's say that we want to create let's say a return customer from our I don't know let's say use French store and we want to send it from on France to on ch Luxembourg warehouse. So in this case we will have ICT on France mainly because the returns from the store they always come from the legal entity and they do not come from the actual store code. And then let's say we have looks. I don't know if these will be allowed. It's telling me that it already exist. So I will put IC just assuming that it's going to be like a flesh and direct delivery whatever. But just know that there's no ICC code. So this one will validate. In the new version, the requesttor would not have to do this either. So this is going to be on a G in the on France legal entity and the vendor name in on CH will be on Europe again France.
+
+
+
+
+00:06:46
+
+
+Federico Politi: So new one it's loading etc. And this is it. So now we start with filling. So this is going to be ch zip code it's 8805. I don't know. Uh that's my address. So it's street customer and this is Zurich. There's no state county or district. There's France. One two three four street vendor. And this is from uh sorry Paris or wherever uh then the supply chain something else that I've done and we will see this later these fields are now collapsible. So whenever we are signing with a specific role the person belonging only the requesttor will see all these expanded. when people sign with the specific role, they will only see open their own uh area. So like the screen gets cleaner and cleaner. So let's go for supply chain now. Delivery mode, it says road delivery terms is always DAP. Just FYI, I have improved way more the master data on which this is pulling. Let me see where I have the master data.
+
+
+
+
+00:08:15
+
+
+Federico Politi: This is the chain of four. Let me find chain of two. Master data customer chain of two. Yeah. Here. So all the master data it's pulling either from BigQuery or from Parabola. Parabola is pulling directly from production. So the ones that you see in green, these are coming from BigQuery. That's the they are in green because BigQuery is the database that I trust more. Anything that is in orange, it's pulling from parabola. It's still pulling from production tables. So, it's still good. But, uh, I would love to harmonize everything from BigQuery. So, we don't have Parabola in the middle. Delivery modes is the only one that at the moment it's pulling from Looker mainly because there's no table in Parabola or BigQuery that can give me the delivery modes. I just know that these are the usual delivery modes that we have for inter company based on the analysis like here I'm filtering for IC customers in this look and this is what's giving me of what's the current situation there let's go back here so all data is now pulling live from dynamics so this is going to be Paris it's going to give me now all the warehouses related to the Paris uh the Paris site.
+
+
+
+
+00:10:03
+
+
+Federico Politi: I don't know here which is what's usually the the case here. I'm just selecting Paris HQ. I don't know what the what supply chain you' be selecting here. Price groups it's going to be IC on CH. I believe we should not have PO- on or anything that is POS. So that's something I want to check with the transfer pricing team. I believe that when it comes to inter company, we should only have inter company uh price groups. So that's TBD forecast channel.
+Farah Moumene: This was coming from migration. Sorry, it's so noisy here.
+Federico Politi: Ah okay.
+Farah Moumene: Um,
+Federico Politi: Okay.
+Farah Moumene: previously it was on aging and they moved it to IC.
+Federico Politi: Okay.
+Farah Moumene: So we would probably need to Yes.
+Federico Politi: No, because I had I see only G here and then some customers like if
+Farah Moumene: But
+Federico Politi: I go to the master data here for instance. So if I look at the this is pulling from uh from BigQuery and if I look at the customers as well I have all these POS I'm looking let's only take ICT so there are some customers okay so the vendor ones are PO Okay, that's good to know.
+
+
+
+
+00:11:39
+
+
+Federico Politi: That's probably why. So, the vendors probably they have a PO uh dash whatever legal entity even if this is weird because I don't have a PO on CH. That's something that needs to be checked. Let me see P dash. I don't have a PO on CH and actually I don't even have a PO on AG for uh the ICT ones. Was there any question because I don't see you guys.
+Andrea Jungo: Yes, I have one question only for the on and on ch. Uh pra mentioned that this was before for 2025 but I was wondering if OMG have the master date information on CH also have the same data or should we always exclude ODG because this is 2025.
+Federico Politi: So,
+Andrea Jungo: Nice.
+Federico Politi: on is no longer like if I go to the master data. So this is the master data for customers and vendors. Of course we only consider the ICT codes mainly because these ICT are the the new codes where the relations are with on CH. We need to exclude any relation with AG.
+
+
+
+
+00:13:08
+
+
+Farah Moumene: Yeah. And um I think Andrea to reply to your question as F is saying looks like we have price group when it's directly to the vendor that's called um something when it's an actual um yeah when it's an actual um inter company transaction then it's it's on C. feel like probably the TP team who's maintaining the price groups for Indica um did update their naming convention to 1 C. I don't know who's maintaining the PO on AG ones or PO or something.
+Federico Politi: Yeah.
+Farah Moumene: So probably these people didn't like update the naming convention, but I don't know who are those people.
+Federico Politi: I think these are the chain of three that Mattiwas mentioning because these are like from vendor to the warehouse I believe and all these are the ones that have PO dash instead of IC dash.
+Andrea Jungo: Okay, thank you. Is it does it mean sorry does it means that all the information that we have in ch is the same as information or more more information in on ch that the one that we have in on the key.
+
+
+
+
+00:14:25
+
+
+Federico Politi: So the information that we had in onch last year was fully migrated in on a all the customers that were in on ch like the the customers were called ICore in onch in in on a sorry and because we could not have the same customer and vendor codes in on we call them like ICT and you should have more in on CH mainly because there's more customers now than and vendors than we had in uh You know ag.
+Andrea Jungo: Oops.
+Daniel Azevedo: But I would say so yes Andrea uh like on is dead let's say like
+Federico Politi: Yeah.
+Daniel Azevedo: on if something is missing in on CH you need to flag it I would say that this is I think how we
+Federico Politi: Yes. Correct.
+Daniel Azevedo: should approach like on that it's in the past so we should always take on CH and if something is missing but yeah it's important I think to collect this P on thing because I think it should be because it looks like as far said these are only shipments directly from factory without reaching our sites like to the vendor to distributors whatever but I think it's just a naming that needs to be updated to
+
+
+
+
+00:15:38
+
+
+Federico Politi: Yeah. Like to either like it's it's going to be IC on KR instead of like purchase order on KR probably.
+Andrea Jungo: Okay, thank you so much. Good.
+Federico Politi: Yeah.
+Andrea Jungo: Now clear.
+Federico Politi: Don't worry. uh forecast channel. So it's pulling all the forecast channels in this case is DTCR because it's retail specific. I know that for retail we use a threshold of 50 and we use quantity as a release uh threshold method. Then on the vendor side we have same delivery mode DAP and site E it's going to be how do we call this Luxembourg and this is going to be Luxembourg stock probably price vendor group ID I could also not select it it's not compulsory so I don't know if needs to be selected that's something that probably the supply chain team will know and that's something also that far and I are still validating what's the logic between like the customer one and what's the requirement on the vendor side let's say that it's needed I will have IC France in this case and then B is the usual uh purchase over there so this is done as well and let's go here sales tax group this is going to be France EU and it's going to be CH EU you and if tax number is communicated I believe that forefronts we do need it uh it needs to come from from tax uh team then we have anytime that there's a relation or on ch acts also as a middleman the invoice account
+
+
+
+
+00:17:29
+
+
+Federico Politi: and the account code will always be on ag so this is a bit confusing it's finance that decided not to renamed the invoice account and the account code mainly because on is still the same legal entity behind on ch and they prefer to keep this on a code a finance know anyway and this is defaulting so based on the inter company everything is usually prefilled euro like this is currencies and here again the currency and payment terms is usually 90 so this is done Now what I can do? I'm in the request to question. Yes.
+Daniel Azevedo: Sorry because I missed the beginning. Yeah,
+Federico Politi: Uh Daniel,
+Daniel Azevedo: this is to to this is to create a customer, right? If
+Federico Politi: this is the new process to request the creation of new inter company vendor.
+Daniel Azevedo: if we would set up wrongly for example the account because here we are building a customer right for banks for example. If we would put invoice account only does it block or someone needs to prove and review all the
+
+
+
+
+00:18:44
+
+
+Federico Politi: So,
+Daniel Azevedo: fields.
+Federico Politi: so this one is so the requesttor so whoever needs the new inter company relation is responsible for first of all collecting from finance tax and supply chain the information for finance and tax. you and Cla at the moment are the PC's and I think that we wanted to centralize PC also now was saying to default your name as uh email address but that's something I need to do still and you will see in which process uh and then after the requesttor validates his field so now for instance I'm the requesttor and I validate my requesttor fields So now let's say that you are Daniel. What's your surname? Daniel Aado.
+Daniel Azevedo: Uh, a Z E. No le no.
+Federico Politi: as there like this.
+Daniel Azevedo: Yes.
+Federico Politi: Okay. So, let's say that this is you. This is you and this is going to be me.
+Daniel Azevedo: Uh we'll get a request.
+Federico Politi: You will get an email uh asking for approval. uh putting supply chain for me.
+
+
+
+
+00:20:31
+
+
+Daniel Azevedo: Okay. But we can set up any anyone, right?
+Federico Politi: You can set up anyone at the moment.
+Daniel Azevedo: But this will be okay.
+Federico Politi: So this is
+Daniel Azevedo: in the future should be defaulted by for example only tax team members would appear at the email because for example let's say there you put all me and I just approve
+Federico Politi: so the that's something that we need to decide between tax and and accounting team at At the moment we have these uh SOP S yeah SOV standard operating
+Farah Moumene: You see?
+Federico Politi: proced where we have like the
+Farah Moumene: Okay. The
+Federico Politi: functions the markets so the regions and who's meant to be the PC. So for tax we have Julen Harry here, Claire Na, I don't know who's the new Kyle and for Latam we have Gustavo. For finance I usually have uh CLA and Daniel. I can default those email addresses in this form here like the form that we just saw. I can default Daniel there and for potentially I can default Daniel as well if we decide.
+
+
+
+
+00:21:47
+
+
+Federico Politi: So supply chain is the only open topic that we have because it's going to be regional and that's something that we have not found out yet. So let's say that
+Farah Moumene: And Daniel on on top of you having to validate um the the finance system team will be the one um creating it. So they would also have you would also have them checking basically the logic is also correct in
+Federico Politi: yes.
+Farah Moumene: dynamics.
+Federico Politi: So let's say I'm the supply chain uh stakeholder. Now I click on the email. So I have added also a link to the app within the email. So I'm supply chain supply chain as as supply chain I will see anything that has been already fully validated. So I can double check and also what's pending for validation on my site. Here it's suggesting that it's pending validation in general for all the three functions. So supply chain, tax and finance. If I go here I see only my piece. I can still explore the others but like they're hidden.
+
+
+
+
+00:22:55
+
+
+Federico Politi: I will validate for supply chain now. And you should also have uh an email Daniel saying that you're like they are waiting for your validation. Of course I can validate uh right now but you should have got those emails as well.
+Daniel Azevedo: I'll take what I had to ask.
+Federico Politi: Yeah.
+Daniel Azevedo: Temperature.
+Federico Politi: So let me log in. I I can change the function also from the top bar. But let's say I'm a new user and I'm getting the email now. Tax and finance is pending validation. My department at the moment is tax. So I need to approve for the tax. Of course if I don't like something I can change it. So I do this. I can change the tax group if it's not correct and then I mark as validated. So the function have the ability to edit all the fields that are not correct. Okay. And now let's log in as finance. Let's say that you receive an email, Daniel, and at a certain point is not going to be you doing this.
+
+
+
+
+00:24:25
+
+
+Federico Politi: You can click reassign. And I haven't tested this, but hopefully it works. Let's see if I'm the one receiving the email now. So Daniel is reassigning to me or the finance function. So like in general, the app does not know where the user sits. So it doesn't know if it's supply chain, tax or finance at the moment at least. probably at a certain point I could develop a master data with a with a user list as well and already from the login of the user I can address the user to the right function but that can be like it's going to be in the future. Yes. So uh this is the share request that will give you access later. So I've been assigned now to complete this and I'm the finance dues spending validation only from me now I'm happy with the fields also it's already excluding from credit manager so all these fields Daniel except the currency they are prefilled so mainly because I know that in This interco company relation between on France and onch in on France the invoice account will be on a G and the account code is going to be on AG customer uh cost centers will be these ones always and the same on the vendor side.
+
+
+
+
+00:26:01
+
+
+Federico Politi: So I'm preilling the data so supply chain like whoever is requesting sorry doesn't have to add the data. The only thing that it's required on the finance side is the currency but potentially also that can be uh automatized if we if because I I don't understand how currency currencies are picked at the moment. open.
+Daniel Azevedo: I think it's based on the functional currency you have
+Federico Politi: Okay.
+Daniel Azevedo: advantages.
+Federico Politi: So now now I validated as the finance stakeholder the requesttor in this case it's me will receive an email saying that all the functions have validate like all departments have fully validated the the new the new request the new intercomp relation and the requesttor and this button appears this button it's going to give the requesttor uh the DMF ready files. So, it's going to be four files where I added an edit uh after uh Matt Matt suggested Matti.
+Matti Rawsthorne: Either or.
+Federico Politi: Okay.
+Matti Rawsthorne: Okay.
+Federico Politi: Suggested to add also the company code where this import should happen. So we know that in this case on France new customer like new customer will be in France vendor will be nonch of the two legal entities but I'm always just taking the customer's legal entity if finance systems by mistakes upload uploads them in on ch it still work mainly because it doesn't matter where these two are uploaded.
+
+
+
+
+00:28:13
+
+
+Federico Politi: The first one I also added the like an order. So first customer, second vendor, third it needs to be the trading partnership. So this upload creates the relation between onrance and on ch for this specific customer and vendor. And this one sets the SO and PO configurations for the inter company relation. find like what I'm doing for the chain of four version. There's going to be another button here next to actions. I can quickly show you actually. Yes. So there's this button here on the left on the on the right side where the user that is the requesttor will click the button and we'll have the title to use for the Jira and the description. Also let's say that I go to Jira. Now this is the already the final systems Jira and it's waiting for a summary and the description and then anything else is like very personal and once the user like that is opening a ticket receives the ticket number it goes back here and is it assigns the ticket number to the actual request.
+
+
+
+
+00:29:35
+
+
+Federico Politi: This allows the request to move from fully validated status into a status called pending for uh creation in D365. And then once it gets created in D365, the master data will pick up of course the new customer and the new vendor and the status will change into activated in D365. So we have a complete end to end flow monitoring. We have a complete validation from the functions and also the tickets that has been used for uh creating the the request. This is still pending. I get I don't know when it's going to be live. I'm testing and I have some issues for the chain of 4, but it's work in progress. Who's question?
+Farah Moumene: That's uh that's me. I just have a quick question because you know how one of the points that was raised was what if the data is not created as in you want a warehouse and it's not in dynamic so it won't appear in your master data. I can't remember the
+Federico Politi: So there there's a message say like if let me quickly go to this uh Google Chrome here.
+
+
+
+
+00:30:57
+
+
+Federico Politi: So let's say that we want to create on de to on ch. We want to create ICT on the E to
+Daniel Azevedo: What?
+Federico Politi: L whatever like so this is going expect a warehouse code.
+Daniel Azevedo: for
+Federico Politi: So if there's any issue with the code there's a message saying to contact the owner. However, if someone doesn't find the field in uh in the in the dropdown, that means 100% it is not in production. And in the case, I added to the I don't know if I shared the description with someone or if it's in the SOP uh pro. So finance systems know no. Okay. So here operational attributes within the intake application undergo daily synchronization and validation against active D365 production parameters. Should validation error occur such as unauthorized configurations or absent master data record like delivery terms, mode, pricing groups etc. The requesttor is responsible for coordinating with the respective functional owners to verify that the prerequisite setup is finalized in D365.
+Farah Moumene: Okay. So this means that if they go in the up and they realize that the warehouse is not created or they can't I mean they can't select it or they can't select then they need
+
+
+
+
+00:32:39
+
+
+Federico Politi: They won't be able to select it. Correct. I can probably
+Farah Moumene: to talk to the PC to ask them to create it. Okay.
+Federico Politi: correct potentially I can add a banner somewhere to say like that if you see that any field doesn't have the drop-own option uh you need to contact the owner of like supply chain tax or uh finance department what I was suggesting also following I think a question from Melissa uh I didn't get the feedback check in the in the chat. But potentially I was thinking that if we want to use the tool to create test and UAT data and skip any validation, we can do so. I can add the toggle in the app that skips any validation. But when it comes to production, the request needs to be validated first of all by the functions and second of all against uh production data. If production data is not there, there's no way that the app will work. So if a warehouse is missing, if a price because that's these are all the issues that we had so far with master data missing people inputting price groups in the Excel file that for some reason they were they were managing to upload and forcing into the field in dynamics.
+
+
+
+
+00:34:14
+
+
+Federico Politi: So this is something that the app will not uh allow. Daniel Thank you.
+Daniel Azevedo: Yeah, it's it's really good. uh I just have no really uh but one question I have is as linked to far so different people will be respond because we can create this let's call it master data I don't know if it's master data but like create agreements uploads warehouse sites and everything all of this can be already be in dynamics but uh but you you can only create the customer and vendor in order to
+Federico Politi: D. Yeah.
+Daniel Azevedo: place a PO after we validate this but everything else to make the drop down in the validator can be uploaded separately like in a ticket or I don't know like for example I don't know if it's Mati and the team regarding for example I just can recall this Shanghai thing where we want to make a new uh site so this can be there but then in order to create the customer and vendor only once we validate everything
+Federico Politi: So the customer like the form will be able to find the whatever specific field we are looking for only if it's thing in dynamics production.
+
+
+
+
+00:35:35
+
+
+Daniel Azevedo: So let's say we open now a new store in France.
+Federico Politi: Yes.
+Daniel Azevedo: This send our sites or something needs to be placed first in order to then create the customer brands. I don't know. Leon something.
+Federico Politi: Let me quickly uh share with you here. Uh what am I sharing? I know what I'm sharing but I cannot find it.
+Matti Rawsthorne: Uh just to just to jump in um because I think this is what you're asking Daniel is we've got some scenario some intercomp scenarios that we do all the time right and we've just kind of got this process where we're like hey just configure this this this specific one um and then we have some new types of scenarios that come up. Uh I don't know whether your preference is that you validate both scenarios. So for example, if we set up a new well if we set up a new legal entity, there'll be testing involved anyway. But with the Shanghai one, because we haven't I don't know what you're saying is that this app obviously produces the files.
+
+
+
+
+00:36:46
+
+
+Matti Rawsthorne: I'm guessing the first port of call is that we would use this to load into say the UAT environment so that we
+Federico Politi: Okay.
+Matti Rawsthorne: can conduct a test and do sign off on it before we use the tool and the uploads to then move it to production.
+Federico Politi: All right.
+Matti Rawsthorne: Is that kind of where you were getting
+Daniel Azevedo: Well, yes and no. Um because ultimately the Shanghai thing right that we are testing in UAT is already after we created the customer. So because we for example we already created the ICT Shanghai something but now with this that we are saying it this will only be done or only so we can even conduct testing after we bypass like in UAT I think we can bypass a lot of steps but still we would need to go through this validator kind of thing to first get the customer and then place the POS and test it but yeah
+Matti Rawsthorne: That's different.
+Daniel Azevedo: I'm just
+Farah Moumene: I think Danielle the the overall idea we had behind that was that at least all the business function would be aware that a new scenario was requested.
+
+
+
+
+00:38:12
+
+
+Farah Moumene: So you'd you'd first have to reach out to the different component of an order which are all of those all of those teams are involved.
+Daniel Azevedo: Yeah.
+Farah Moumene: And so I I think we all agree that UAT and test we don't necessarily want to go through this full set of approval. But the idea is that we don't end up like because the system allows you to
+Daniel Azevedo: Okay.
+Farah Moumene: upload stuff that's not even created in production. We ended up having um ICT customers and vendors created with data that's not even there. So when people were actually trying to so Federicowas actually trying to do the financial enrichment and suddenly there was a message saying the price group is not created. So at least we ensure you guys, Julia, Thomas, um the supply chain team who's doing the warehouses, the delivery terms, the all of those teams are aware that there's this new scenario and we don't end up in situation where we have side requests coming from different teams and and the people who are responsible and who should know are not aware.
+
+
+
+
+00:39:16
+
+
+Matti Rawsthorne: Would would the idea be to use this tool to load it originally into UAT or what we've kind of saying is we maybe continue the normal process for UAT and then this is just when we're ready for production because in that scenario there shouldn't be anything missing if we've already if we're just loading it into production because we've done all the UAT is about finding that missing bit of configuration to before we move to prod in in theory.
+Federico Politi: I mean if we want the tool to prepare the upload files for UAT we can do that by skipping all the validations mainly because I know UAT is not maintained with all the master data that can be done like it's the tool can be used to create uh files for upload for UAT easy but when it comes to production the a new request for production with the full validation from the functions etc and against production settings will still need like be required so we need to understand
+Matti Rawsthorne: I'm just
+Federico Politi: whether the teams would want to use the current process for UAT so whatever the current process is today where there's no request from uh third parties, functions, etc. And then only use this one for production.
+
+
+
+
+00:40:43
+
+
+Federico Politi: And cuz this one is what will really spot any missing configuration
+Matti Rawsthorne: what what I like the sound of and this is just for my my side is whatever the medium that we use or the process that we follow to do it in UAT is the one we then use for production. So I like the idea of using this tool. We load it into UAT.
+Federico Politi: potentially.
+Matti Rawsthorne: We do the validations and then we have this confidence that we've we've used the tool. It works and we just then move it to we you're even taking the same files,
+Federico Politi: Yeah.
+Matti Rawsthorne: right?
+Federico Politi: Yeah.
+Matti Rawsthorne: Same file you use into UAT and was validated into production.
+Federico Politi: Yeah. Yeah. Yeah.
+Matti Rawsthorne: And I don't think there's anything that should be stopping the various stakeholders that will be populating this from giving you being able to do that. Now you're right. This wouldn't work if it's trying to to produce a file and populate say a price group or warehouse that hasn't yet been done.
+
+
+
+
+00:41:34
+
+
+Matti Rawsthorne: If we take the new creating a new league entity, for example, we have all these different kind of connected steps and dynamics, but are sometimes done at random times or aren't necessarily lined up in order. Um, so we we may get to a point where you have you'll be able to create the file, but the file won't load until you've got the other pieces missing. And then I think the process would just be we just whatever the other process is to fill out those missing gaps, those missing configs is done. That that shouldn't necessarily impact your file and then you're using the same file to load when it's ready or when the environment is ready for that scenario. But this for me I I like the idea of using the tool from UAT to production.
+Daniel Azevedo: Jeremy.
+Federico Politi: since the tool is looking at production data, it means that UAT and production needs to be maintained at the same time, right? So if production is ready it means that UAT will be ready to take any information as well because I expect UAT to be ready before production right so let's say we have a warehouse configuration in UAT at the same time the and these also it's very good if we go through those uh refreshes that happen every two other months we usually go first in production so if there's a warehouse, it needs to be both in UAT and production.
+
+
+
+
+00:43:00
+
+
+Federico Politi: The production one, it's it's it's going to populate this uh this list here.
+Matti Rawsthorne: What's this?
+Federico Politi: And you'll be able to check against UAT and use the files to upload UAT and test N to end in UAT as well.
+Matti Rawsthorne: In that in that case with it being that way round for new legal entity creation nothing again in practice nothing should be in production until we've completely
+Federico Politi: Yeah.
+Matti Rawsthorne: configured UAT and signed up top.
+Federico Politi: Yeah.
+Matti Rawsthorne: So I'd almost want it to be the other way around where the tool is pulling from UAT data because also from a dynamics perspective whatever is in UAT should be what is then moved over into production. It is almost our pre-prod environment um rather than it's not a low tier random testing environment. It should be the final golden check before we get into production.
+Federico Politi: Yeah. Yeah. I need to check Mati because if I have UAT database in BigQuery I don't think I have it in parabola but BigQuery I do have it. So some of the tables for sure can be checked if we put the UAT toggle there.
+
+
+
+
+00:44:12
+
+
+Federico Politi: We still put validation. uh I don't know how to overcome the parabola topic but yeah if you want the UAT let's say environment in the app as well to validate UAT I think that's doable Oh, Andrea.
+Andrea Jungo: Yes, maybe to add for the parabola if it's in bit carry it's in production or do you mean in if it's not in the TP production area then you cannot pull it to bit carry because we at least myself can only pull it from bit carry to parabola if it's already included in the PP uh data mark but if it's not in data mark if you have access to big carry you can pull it I
+Federico Politi: So I have two data mart environments. One is dev and the other one is prod. So I believe dev potentially it's our UAT. I need to check that. I have no idea.
+Andrea Jungo: Okay, I think
+Federico Politi: uh like if I have access to BigQuery, I'm just using BigQuery and not Parabola because there's some tables that are not in BigQuery but that I have in parabola but parabola is only pulling from uh production data
+
+
+
+
+00:45:39
+
+
+Andrea Jungo: Okay. But when you pull it from production, you pull it.
+Federico Politi: production dynamics not bequery. Yeah,
+Andrea Jungo: Okay. Okay. Okay. Got it. Thank you.
+Federico Politi: because the tables for which like the tables that are in BigQuery, they are directly connected to the spreadsheet via BigQuery. So, data mart production those that are not in BigQuery, I found them into parabola dynamics pool and then pulling them from dynamics directly. I'm doing that mainly because these tables are very small like they're less than 3,000 lines. I'm not worried that to overload the system every day otherwise I would have way preferred more to pull them from BigQuery. So that's I don't know per request that I potentially have like to reach to the data team asking for those new tables in BigQuery but I don't know how much time it will take and if we need to negotiate the access
+Andrea Jungo: Okay, thank you.
+Daniel Azevedo: I need to um drop soon. Yeah, I think it's worth to double check maybe with the the thing that Mi said because I think we can end up in a risk of we just test random stuff on UH and then once we go to the validation we have different things that we didn't test that we need to retest again uh for example because I agree pulling from production should be the correct but then I think the most difficult thing is that production and UAT are not those uh
+
+
+
+
+00:47:18
+
+
+Daniel Azevedo: mirrored or aligned. Uh so I'm not sure who is responsible to make that alignment.
+Farah Moumene: And could we then use the logic of saying they can use the they can put an information that's not in the drop-own menu because it's not created yet in UAT, but they would still need to go through the validation step. meaning they would this would this would mean if I'm in UAT and I'm trying to create a new customer vendor I don't have that tax group ready yet in UAT but I'm putting it here and you Danielle or Julia as then the the correct validator there would say this is the correct tax group that you need to pull in and someone would be I mean someone would need to actually go in and create those sales tax group but that's actually the validator as in Julia needs to ask for those sales tax group to be created.
+Federico Politi: Yeah, like for UAT we can use free text meaning that you don't have to use the drop down at all. uh that would still like if we want UAT to work as as UAT we it means that we need a UAT validations from the functions because let's say that we are in on France and we have a relation with onch if we put on ch as an invoice account or as a financial dimension account that will be incorrect on the UAT app it will still be allowed because it's like free text.
+
+
+
+
+00:48:48
+
+
+Federico Politi: However, when he reaches Daniel for UAT validation, that will not be correct because Daniel knows that it's on AG and not on CH. I can do that. Yeah, but that's going to be free text and not drop downs for UAT.
+Daniel Azevedo: Yeah, I'm just afraid there that if we leave it to individuals, I mean I know we are all based on trust but uh would Yeah.
+Federico Politi: No, no, but like it should be an easy change to do, Daniel. So I can put the toggle. Toggle opens up the fields to be free text and not a drop down for UAT function. Still validate UAT from this. If they are happy the then the requesttor will be able to open a ticket to finance systems to create the UAT uh master data. I can work on that. Like if we say that we want to ensure that we validate UAT data as well and then we go into production we can do that. You happy with it?
+Matti Rawsthorne: I I guess the key here is we the validations here exist so that we're not ending up creating the account with incorrect setup that we haven't done testing on that we don't know is going to work.
+
+
+
+
+00:50:14
+
+
+Matti Rawsthorne: um in this scenario where maybe we bypass the validation immediately because maybe it's not there in prod it needs to be set up hasn't been set up yet. So someone goes on in the app, they try to find the dropdown. Drop down isn't there. Okay. Well, I'll put what it should be. This is the price group name I would anticipate. This is the one I would be signing off on. Um there's still a need to take that file, load it into UAT, and then create orders against it where you would be doing the validation. And even if it the system did allow you to force data in. So for example, if you let's take the price group. If you force that price group in the price group slot,
+Federico Politi: It doesn't.
+Matti Rawsthorne: it hasn't been create.
+Federico Politi: Yeah.
+Matti Rawsthorne: If it hasn't been created in DMX yet,
+Federico Politi: Good.
+Matti Rawsthorne: it should error out when you do the load. If it doesn't error out and it forces in a value, there's still no trade agreements loaded against it.
+
+
+
+
+00:51:03
+
+
+Matti Rawsthorne: So, when you get to the point where you're testing your sales order, your intercomp sales order and purchase order, you're going to have zero pricing.
+Federico Politi: Unfortunately that's the case that is with dynamics. So data management it's forcing exactly like that field because we had this issue more than once uh for retails.
+Matti Rawsthorne: Okay.
+Federico Politi: So
+Matti Rawsthorne: But then but but if if that was the case, you'd hope that the testing in D365 at a transaction level would then you'd realize that this is a this is a price group that doesn't exist because there are no trade agreements loaded against it and therefore there is no price on your sales order line. Therefore,
+Federico Politi: you will realize that even before Mati mainly because financial dimensions and I think it's two or three retail tags like Let's take let's take financial dimensions because it applies to all the interco
+Matti Rawsthorne: This this
+Federico Politi: company customers. Financial dimensions are not part of the data management upload because those fields they do not exist into those tables. So finance system knows that finance dimensions they need to be filled in manually by the time they go to like let's say that they upload the files and then they go into the the customer and vendor they've just created once they do edit fill in the financial dimension once they try saving that the dynamics will say hey there's this price group that doesn't exist so DMF managed to actually push the price group into that field.
+
+
+
+
+00:52:40
+
+
+Federico Politi: We know that the price group doesn't exist when someone goes and edit that entry because of finance like that. That's the issues that I was having with like Spain for instance and any other new market that we had. I was adding financial dimensions. I I was clicking uh save because crew was adding this price group like based on logic because it's very easy right like it's IC- whatever legal entity dynamics was taking the the data for some reasons so I had IC- ones for Spain but when I saved the financial dimensions it was not allowing me I went there to check if the price group was there price group didn't even exist in the drop down in dynamics. So we will spot that in UAT. We will know that in UAT the price group is needed. Yeah, we can do that because anyway financial dimensions will be always manual. So if financing no it's there's no
+Matti Rawsthorne: Is that is that by choice?
+Federico Politi: field in dynamics that is importable with those financial dimensions.
+Matti Rawsthorne: I might be able to show you how to do it.
+
+
+
+
+00:53:52
+
+
+Federico Politi: Oh yeah, that'd be great then. Yeah,
+Matti Rawsthorne: it.
+Federico Politi: because I tried to find the table to to assign it to the customer and vendor,
+Matti Rawsthorne: Yeah,
+Federico Politi: but it's not in the customer and vendor table.
+Matti Rawsthorne: there is a field within the either the vendor itself or the customer table where you put all the d financial dimensions in a single field or in the single table field and then that will populate the specific we're talking about not the full financial enrichment just talking about the the financial dimensions tab.
+Federico Politi: Yeah.
+Matti Rawsthorne: Yeah. Okay.
+Federico Politi: Yeah.
+Matti Rawsthorne: Um,
+Federico Politi: Yeah.
+Matti Rawsthorne: let me fire across an example for you just so you can see.
+Federico Politi: Yes.
+Matti Rawsthorne: But
+Federico Politi: Yeah. All right. Thanks a lot for the time. Uh Mati, something else that you mentioned during the first walk through. Can you tell me which are the address fields that are required? Because at the moment I'm using the US ones because they have more than usual.
+
+
+
+
+00:54:50
+
+
+Federico Politi: If you know any other legal entity that might have more, I need to add those to the app.
+Matti Rawsthorne: No problem. I will have a look through the different formats we're using and then fire those across.
+Federico Politi: Amazing.
+Matti Rawsthorne: Um and then lastly from me at the end of the app there are four files and your example that we generated. There's the customer one, the vendor one, there's the relationship itself,
+Federico Politi: Three here.
+Matti Rawsthorne: the trading. would you mind just sharing th those two files just so I can have a look through them because those should be we can set those as the same for all of our relationships. Um but what I have noticed when I've been doing the relationships and I noticed some configuration that's been added because it looks right but it just isn't do anything. So in the interest of us doing like a gold standard I'll just share what I believe that that relationship should be for all of our intercomp relationships and we can just have that for all of you.
+Federico Politi: Yeah, Melissa was also mentioning that potentially those who need to change for uh direct shipments.
+Matti Rawsthorne: direct ship. Okay. Well, let me let me check. I'll validate with Melissa and if there's a couple different examples,
+Federico Politi: Yes, take your time. Yeah,
+Matti Rawsthorne: then I'll share it.
+Federico Politi: because I shared them with Melissa as well, but I think she's on holiday,
+Matti Rawsthorne: Great.
+Federico Politi: but I mean happy to review the logic there.
+Matti Rawsthorne: Cool.
+Federico Politi: Yep.
+Matti Rawsthorne: Great stuff. Thanks, Freddy.
+Federico Politi: Thanks.
+Matti Rawsthorne: Thanks, Farah. This is This is super cool.
+Farah Moumene: Thank you guys.
+Matti Rawsthorne: Super into it.
+Federico Politi: Was nice working on it. Yeah.
+Matti Rawsthorne: All right, cool. Speak to you guys soon.
+
+
+
+
+Transcription ended after 00:56:26
+
+
+This editable transcript was computer generated and might contain errors. People can also change the text after it was created.

@@ -1,0 +1,28 @@
+Hi everyone @here,
+
+A quick update before the weekend: The IC C/V Onboarding App is fully built, tested, and handles both chain-of-2 and chain-of-4 processes!
+
+Based on your feedback, we've added several new features:
+
+
+UAT Mode: Bypasses D365 checks to speed up testing (thanks @daniel.azevedoand @melissa.walkerfor the feedback).
+Smarter Downloads: Bulk downloads enabled, with file names indicating upload order and legal entity (thanks @camille.picut & @matthew.rawsthorne!).
+Jira & APF Support: Generates pre-written Jira ticket text and allows further APF ticket tracking outside the app.
+Import Function: Import open requests using the standard IC C/V file (tested successfully with @william.cavazzini's ONKR file).
+Cleaner Flow: Slimmed down Supply Chain fields, moving some to Finance/Requestor (thanks @yvonneand @kruthika.deepak!).
+
+
+Next Steps & Launch Status While technically ready, please continue using the current process for now. We are holding the official launch until Supply Chain validation ownership is finalized (Tax/Finance is already centralized with @daniel.azevedo/HQ). @yvonne is driving the SC process, and we’ll discuss it further next week with her and @kruthika.deepak.
+
+In the meantime, feel free to use the app to test cases, verify PROD master data by creating real use cases, or generate DMF-ready files using the UAT mode.
+
+Important links:
+
+App > link (you would need to give permission to write and read onto the files below)
+PROD App Database > link 
+UAT App Database > link
+
+
+More info on the official launch will follow soon. Have a great weekend!
+
+Federico & The Fox Team :fox_face:

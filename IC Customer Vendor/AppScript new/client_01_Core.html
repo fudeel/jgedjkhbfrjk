@@ -1,0 +1,263 @@
+<script>
+  /* =====================================================================
+     CLIENT 01 · CORE
+     Constants and small reusable building blocks: DOM helpers, the
+     google.script.run gateway, toasts, busy buttons and modals.
+     Nothing here knows about requests or screens.
+     ===================================================================== */
+
+  /** Dashboard stage sections, in display order. */
+  const STAGE_KEYS = [
+    { id: 'In Progress', domSuffix: 'InProgress', label: 'In Progress' },
+    { id: 'Pending Validation', domSuffix: 'PendingValidation', label: 'Pending Validation' },
+    { id: 'Fully Validated', domSuffix: 'FullyValidated', label: 'Fully Validated' },
+    { id: 'Pending Activation in D365', domSuffix: 'PendingActivation', label: 'Pending Activation in D365' },
+    { id: 'Activated in D365', domSuffix: 'Activated', label: 'Activated in D365' }
+  ];
+
+  /** Stage rules shared by the screens ('Validated' is a legacy label of 'Fully Validated'). */
+  const Stages = {
+    /** Validated or later: the record is read-only and no longer autosaved. */
+    LOCKED: ['Fully Validated', 'Validated', 'Pending Activation in D365', 'Activated in D365'],
+    /** Card filters that show the "Export" button of the toolbar. */
+    EXPORT_FILTERS: ['Fully Validated', 'Pending Activation in D365', 'Activated in D365'],
+    /** All dashboard card filters. */
+    CARD_FILTERS: ['All', 'In Progress', 'Pending Validation', 'Fully Validated', 'Pending Activation in D365', 'Activated in D365'],
+
+    isLocked(stage) { return Stages.LOCKED.includes(stage); },
+    isDraft(stage) { return stage === 'Open' || stage === 'In Progress'; },
+    /** Maps the legacy 'Validated' label to 'Fully Validated'. */
+    normalize(stage) { return stage === 'Validated' ? 'Fully Validated' : stage; }
+  };
+
+  /** Role rules shared by the screens. */
+  const Roles = {
+    /** Requestor and "all" may export, delete, create and submit. */
+    canManage(role) { return role === 'requestor' || role === 'all'; }
+  };
+
+  /** Legal entities with a special meaning in IC codes. */
+  const LegalEntities = {
+    MIDDLEMAN: 'ONCH',
+    MIDDLEMAN_DEFAULT_NAME: 'On AG',
+    SENDER_SEGMENT: 'VEN',
+    RECEIVER_SEGMENT: 'DST',
+    SITE_ALIASES: { 'SOU': 'GBR' }
+  };
+
+  /** Corporate addresses accepted for validators and assignees. */
+  const EmailPolicy = {
+    isCorporate(email) {
+      return email.toLowerCase().endsWith("@on.com") || email.toLowerCase().endsWith("@on-running.com");
+    }
+  };
+
+  /** DOM access helpers (null-safe, like the original safeGet / safeSet helpers). */
+  class Dom {
+    static byId(id) {
+      return document.getElementById(id);
+    }
+
+    static value(id) {
+      const el = document.getElementById(id);
+      return el ? el.value : '';
+    }
+
+    static checked(id) {
+      const el = document.getElementById(id);
+      return el ? el.checked : false;
+    }
+
+    static setValue(id, val) {
+      const el = document.getElementById(id);
+      if (el) el.value = val;
+    }
+
+    /** Selects a value; unknown values are added as an option in UAT and cleared in PROD. */
+    static setDropdownValue(elemId, value) {
+      if (value === null || value === undefined) value = '';
+      const select = document.getElementById(elemId);
+      if (!select) return;
+      if (select.tagName !== 'SELECT') {
+        select.value = value;
+        return;
+      }
+      if (value !== '') {
+        let exists = Array.from(select.options).some(opt => opt.value === String(value));
+        if (!exists) {
+          if (AppState.isUat) {
+            let newOpt = document.createElement('option');
+            newOpt.value = value;
+            newOpt.textContent = value;
+            select.appendChild(newOpt);
+          } else {
+            value = '';
+          }
+        }
+      }
+      select.value = value;
+    }
+
+    /** True when the field holds a real value (not empty and not a "-- placeholder --"). */
+    static hasValue(id) {
+      let el = document.getElementById(id);
+      if (!el) return false;
+      let val = String(el.value).trim();
+      if (val === '') return false;
+      if (val.startsWith('--') && val.endsWith('--')) return false;
+      return true;
+    }
+
+    /** Shows or hides an element (null-safe). */
+    static show(id, on, display) {
+      const el = document.getElementById(id);
+      if (el) el.style.display = on ? display : 'none';
+    }
+
+    /** Rebuilds a <select> with sorted unique options, keeping the current value when possible. */
+    static populateDropdown(elemId, items) {
+      let select = document.getElementById(elemId);
+      if (!select || select.tagName !== 'SELECT') return;
+      let currentVal = select.value;
+      select.innerHTML = '<option value="">-- Select --</option>';
+      if (!items || !Array.isArray(items)) return;
+      let validItems = items.filter(i => i !== null && i !== undefined && String(i).trim() !== "");
+      validItems = [...new Set(validItems)];
+      validItems.sort((a, b) => String(a).localeCompare(String(b)));
+      validItems.forEach(item => {
+        let opt = document.createElement('option');
+        opt.value = item;
+        opt.textContent = item;
+        select.appendChild(opt);
+      });
+      if (currentVal && validItems.includes(currentVal)) {
+        select.value = currentVal;
+      } else if (currentVal && AppState.isUat) {
+        let opt = document.createElement('option');
+        opt.value = currentVal;
+        opt.textContent = currentVal;
+        select.appendChild(opt);
+        select.value = currentVal;
+      } else {
+        select.value = '';
+      }
+    }
+  }
+
+  /** HTML escaping for user-typed text shown with innerHTML. */
+  class Html {
+    static escape(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    static spinner(label) {
+      return '<span class="spinner-border spinner-border-sm me-1"></span>' + label;
+    }
+  }
+
+  /** The only place that talks to the Apps Script server. */
+  class ServerApi {
+    /**
+     * Calls a server function. Handlers are attached only when given, exactly as
+     * google.script.run would be used by hand.
+     */
+    static call(method, args, onSuccess, onFailure) {
+      let runner = google.script.run;
+      if (onSuccess) runner = runner.withSuccessHandler(onSuccess);
+      if (onFailure) runner = runner.withFailureHandler(onFailure);
+      return runner[method](...args);
+    }
+  }
+
+  /** Bottom-right notifications. */
+  class Toast {
+    static show(message, type = 'success') {
+      const toastContainer = document.getElementById('toastContainer');
+      const bgClass = type === 'success' ? 'bg-success' : 'bg-danger';
+      const icon = type === 'success' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill';
+      const toastHTML = `
+        <div class="toast align-items-center text-white ${bgClass} border-0 show shadow-lg mb-2" role="alert" aria-live="assertive" aria-atomic="true">
+          <div class="d-flex">
+            <div class="toast-body fw-bold">
+              <i class="bi ${icon} me-2 fs-5 align-middle"></i>
+              <span>${message}</span>
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" onclick="this.closest('.toast').remove()" aria-label="Close"></button>
+          </div>
+        </div>
+      `;
+      toastContainer.insertAdjacentHTML('beforeend', toastHTML);
+      const newToast = toastContainer.lastElementChild;
+      setTimeout(() => { if (newToast) newToast.remove(); }, 5000);
+    }
+
+    static success(message) { Toast.show(message, 'success'); }
+    static error(message) { Toast.show(message, 'error'); }
+  }
+
+  /** Puts a button in a "working…" state and restores it afterwards. */
+  class BusyButton {
+    /**
+     * @param {HTMLElement|null} btn
+     * @param {string} busyHtml content shown while busy
+     */
+    constructor(btn, busyHtml) {
+      this.btn = btn || null;
+      this.originalHtml = '';
+      if (this.btn) {
+        this.originalHtml = this.btn.innerHTML;
+        this.btn.disabled = true;
+        this.btn.innerHTML = busyHtml;
+      }
+    }
+
+    restore() {
+      if (this.btn) {
+        this.btn.disabled = false;
+        this.btn.innerHTML = this.originalHtml;
+      }
+    }
+  }
+
+  /** The full-page "Syncing…" overlay. */
+  class SyncOverlay {
+    static show(text) {
+      if (text !== undefined) document.getElementById('syncOverlayText').innerText = text;
+      document.getElementById('syncOverlay').style.display = 'block';
+    }
+
+    static hide(text) {
+      if (text !== undefined) document.getElementById('syncOverlayText').innerText = text;
+      document.getElementById('syncOverlay').style.display = 'none';
+    }
+  }
+
+  /** Bootstrap modal instances, created once the page has loaded. */
+  class Modals {
+    static init() {
+      const ids = {
+        edit: 'editModal', newRequest: 'newModal', startupRole: 'startupRoleModal', reassign: 'reassignModal',
+        submitValidation: 'submitValidationModal', successOverlay: 'successOverlayModal',
+        structureError: 'structureErrorModal', jira: 'jiraTicketModal', importPreview: 'importPreviewModal'
+      };
+      Object.keys(ids).forEach(name => { Modals[name] = new bootstrap.Modal(document.getElementById(ids[name])); });
+    }
+  }
+
+  /** Copies the content of an input / textarea. */
+  class Clipboard {
+    static copy(elementId) {
+      let el = document.getElementById(elementId);
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(el.value).then(() => {
+          Toast.success("Copied to clipboard!");
+        });
+      } else {
+        el.select();
+        el.setSelectionRange(0, 99999);
+        document.execCommand("copy");
+        Toast.success("Copied to clipboard!");
+      }
+    }
+  }
+</script>

@@ -1,0 +1,157 @@
+<script>
+  /* =====================================================================
+     CLIENT 05 · MASTER DATA VIEW
+     The "Master Data" tab: one renderer per category and the Sync button.
+     ===================================================================== */
+
+  /**
+   * One entry per category of the dropdown. Each says where its rows come from,
+   * how the search matches, and how a row and the empty state are drawn.
+   */
+  const MASTER_CATEGORIES = {
+    customers: {
+      head: '<tr><th>Co. Code</th><th>Customer Code</th><th>Customer Name</th><th>Cost Center</th><th>Account Code</th><th>Tax Group</th><th>Currency</th><th>Site Code</th></tr>',
+      rows: () => AppState.masterCustomers,
+      matches: (m, search) => (m.code && m.code.toLowerCase().includes(search)) || (m.name && m.name.toLowerCase().includes(search)) || (m.companyCode && m.companyCode.toLowerCase().includes(search)),
+      empty: '<tr><td colspan="8" class="text-center py-4 text-muted">No active IC customers found.</td></tr>',
+      row: m => `<td><span class="badge bg-light text-dark border">${m.companyCode}</span></td><td class="fw-bold text-primary">${m.code}</td><td>${m.name}</td><td><code>${m.costCenter}</code></td><td>${m.accountCode}</td><td>${m.taxGroup}</td><td>${m.currency}</td><td>${m.siteCode}</td>`
+    },
+    vendors: {
+      head: '<tr><th>Co. Code</th><th>Vendor Code</th><th>Vendor Name</th><th>Invoice Account</th><th>Cost Center</th><th>Currency</th><th>Site Code</th><th>Terms</th></tr>',
+      rows: () => AppState.masterVendors,
+      matches: (m, search) => (m.code && m.code.toLowerCase().includes(search)) || (m.name && m.name.toLowerCase().includes(search)) || (m.companyCode && m.companyCode.toLowerCase().includes(search)),
+      empty: '<tr><td colspan="8" class="text-center py-4 text-muted">No active IC vendors found.</td></tr>',
+      row: m => `<td><span class="badge bg-light text-dark border">${m.companyCode}</span></td><td class="fw-bold text-success">${m.code}</td><td>${m.name}</td><td>${m.invoiceAccount}</td><td><code>${m.costCenter}</code></td><td>${m.currency}</td><td>${m.siteCode}</td><td>${m.terms}</td>`
+    },
+    sites: {
+      head: '<tr><th>Co. Code</th><th>Site ID</th><th>Site Name</th><th>Warehouse ID</th><th>Warehouse Name</th></tr>',
+      rows: () => AppState.refData.sitesWarehouses || [],
+      matches: (m, search) => m.companyCode.toLowerCase().includes(search) || m.siteId.toLowerCase().includes(search) || m.warehouseId.toLowerCase().includes(search),
+      empty: '<tr><td colspan="5" class="text-center py-4 text-muted">No sites/warehouses found.</td></tr>',
+      row: m => `<td><span class="badge bg-light text-dark border">${m.companyCode}</span></td><td class="fw-bold text-primary">${m.siteId}</td><td>${m.siteName}</td><td><code>${m.warehouseId}</code></td><td>${m.warehouseName}</td>`
+    },
+    relationships: {
+      head: '<tr><th>Customer Company</th><th>Vendor Company</th><th>Allowed Status</th></tr>',
+      rows: () => AppState.refData.icRelationships || [],
+      matches: (m, search) => m.custCompany.toLowerCase().includes(search) || m.vendCompany.toLowerCase().includes(search),
+      empty: '<tr><td colspan="3" class="text-center py-4 text-muted">No relationship mappings found.</td></tr>',
+      row: m => `<td><span class="badge bg-primary">${m.custCompany}</span></td><td><span class="badge bg-success">${m.vendCompany}</span></td><td><span class="badge bg-light text-dark border">Active</span></td>`
+    },
+    delivery: {
+      head: '<tr><th>Delivery Mode Code</th><th>Status</th></tr>',
+      rows: () => AppState.refData.deliveryModes || [],
+      matches: (m, search) => m.toLowerCase().includes(search),
+      empty: '<tr><td colspan="2" class="text-center py-4 text-muted">No delivery modes found.</td></tr>',
+      row: m => `<td class="fw-bold text-primary">${m}</td><td><span class="badge bg-success">Active</span></td>`
+    },
+    tax: {
+      head: '<tr><th>Co. Code</th><th>Sales Tax Group Code</th><th>Description</th></tr>',
+      rows: () => AppState.refData.salesTaxGroups || [],
+      matches: (m, search) => m.companyCode.toLowerCase().includes(search) || m.taxGroup.toLowerCase().includes(search),
+      empty: '<tr><td colspan="3" class="text-center py-4 text-muted">No sales tax groups found.</td></tr>',
+      row: m => `<td><span class="badge bg-light text-dark border">${m.companyCode}</span></td><td class="fw-bold text-warning">${m.taxGroup}</td><td>${m.description}</td>`
+    },
+    channels: {
+      head: '<tr><th>Forecast Channel Code</th><th>Status</th></tr>',
+      rows: () => AppState.refData.forecastChannels || [],
+      matches: (m, search) => m.toLowerCase().includes(search),
+      empty: '<tr><td colspan="2" class="text-center py-4 text-muted">No forecast channels found.</td></tr>',
+      row: m => `<td class="fw-bold text-info">${m}</td><td><span class="badge bg-success">Active</span></td>`
+    },
+    prices: {
+      head: '<tr><th>Co. Code</th><th>Price Group Code</th><th>Group Type</th></tr>',
+      rows: () => AppState.refData.priceGroups || [],
+      matches: (m, search) => m.companyCode.toLowerCase().includes(search) || m.priceGroup.toLowerCase().includes(search),
+      empty: '<tr><td colspan="3" class="text-center py-4 text-muted">No price groups found.</td></tr>',
+      row: m => `<td><span class="badge bg-light text-dark border">${m.companyCode}</span></td><td class="fw-bold text-secondary">${m.priceGroup}</td><td><span class="badge bg-outline-secondary">${m.type}</span></td>`
+    }
+  };
+
+  class MasterDataView {
+    static render() {
+      let search = document.getElementById('searchMasterInput').value.toLowerCase();
+      let tbody = document.getElementById('masterTableBody');
+      let thead = document.getElementById('masterTableHead');
+      if (!tbody || !thead) return;
+      tbody.innerHTML = '';
+      let cat = AppState.activeMasterCategory || 'customers';
+      if (!Object.prototype.hasOwnProperty.call(MASTER_CATEGORIES, cat)) return;
+
+      const category = MASTER_CATEGORIES[cat];
+      thead.innerHTML = category.head;
+      let filtered = category.rows().filter(m => category.matches(m, search));
+      if (filtered.length === 0) { tbody.innerHTML = category.empty; return; }
+      filtered.forEach(m => {
+        let tr = document.createElement('tr');
+        tr.innerHTML = category.row(m);
+        tbody.appendChild(tr);
+      });
+    }
+
+    static setCategory(cat) {
+      AppState.activeMasterCategory = cat;
+      MasterDataView.render();
+    }
+
+    /** Opening the tab: cached data first, otherwise a sync. */
+    static showFromCache() {
+      let cachedCust = LocalCache.read(LocalCache.KEYS.MASTER_CUSTOMERS);
+      let cachedVend = LocalCache.read(LocalCache.KEYS.MASTER_VENDORS);
+      if (cachedCust && cachedVend) {
+        try {
+          AppState.masterCustomers = JSON.parse(cachedCust);
+          AppState.masterVendors = JSON.parse(cachedVend);
+          MasterDataView.render();
+        } catch (e) {
+          MasterDataView.sync(false);
+        }
+      } else if (AppState.masterCustomers.length > 0 || AppState.masterVendors.length > 0) {
+        MasterDataView.render();
+      } else {
+        MasterDataView.sync(false);
+      }
+    }
+
+    /** Reloads picklists, master customers and master vendors (PROD only), one after the other. */
+    static sync(isManual = false) {
+      if (AppState.isUat) return;
+      let btn = document.getElementById('btnSyncMaster');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = Html.spinner('Syncing...');
+      }
+      let tbody = document.getElementById('masterTableBody');
+      if (tbody) {
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Loading master data...</td></tr>';
+      }
+      const fail = prefix => err => {
+        if (btn) btn.disabled = false;
+        alert(prefix + err.message);
+      };
+
+      ServerApi.call('getReferenceData', [false], refData => {
+        if (AppState.isUat) return;
+        AppState.refData = refData;
+        LocalCache.write(LocalCache.KEYS.REFERENCE, refData);
+        ServerApi.call('getActiveMasterCustomers', [], data => {
+          if (AppState.isUat) return;
+          AppState.masterCustomers = data;
+          LocalCache.write(LocalCache.KEYS.MASTER_CUSTOMERS, data);
+          ServerApi.call('getActiveMasterVendors', [], vData => {
+            if (AppState.isUat) return;
+            AppState.masterVendors = vData;
+            LocalCache.write(LocalCache.KEYS.MASTER_VENDORS, vData);
+            MasterDataView.render();
+            if (btn) {
+              btn.disabled = false;
+              btn.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Sync';
+            }
+            if (isManual) Toast.success('Master data and reference picklists synced successfully.');
+            PortalData.load(null, true);
+            ReferenceData.load();
+          }, fail("Error syncing vendors: "));
+        }, fail("Server Error syncing customers: "));
+      }, fail("Server Error syncing reference data: "));
+    }
+  }
+</script>

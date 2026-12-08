@@ -1,0 +1,9 @@
+Hello again, one more coming from co4 testing. Quick question on the ONUK D365 site setup for the new IC Portal.
+
+Our standard IC naming uses SOU (e.g., ICT_SEL_SOU), but the actual PROD site code is set up as GBR. Normally, the IC Code abbreviations perfectly match the D365 Site IDs. For example ICT_ATL_SEL exactly maps to Site IDs ATL and SEL or  ICT_ZRH_SEL exactly maps to Site IDs ZRH and SEL
+
+Because this deviation breaks the automated mapping, I've added a background alias (SOU = GBR) so the new portal works. But does anyone know the historicalsystem reason why this site was set up as GBR instead of SOU Just want to make sure we understand the logic in case we see similar deviations for future sites!
+
+Thanks in advance
+
+CC @william.cavazzini @kruthika.deepak @camille.picut

@@ -1,0 +1,484 @@
+<script>
+  /* =====================================================================
+     CLIENT 07 · WORKFLOW ACTIONS
+     Sign-offs, reassignment, submission to the validators, deletion and
+     the Finance Systems Jira ticket helper.
+     ===================================================================== */
+
+  /** Department → "validated by" property of a request record. */
+  const VALIDATED_BY_PROPERTY = {
+    'requestor': 'req_validated_by',
+    'supply-chain': 'sc_validated_by',
+    'tax': 'tax_validated_by',
+    'finance': 'fin_validated_by'
+  };
+
+  /** "Mark as Validated" / "Undo Validation" on one side of the pair. */
+  class ValidationWorkflow {
+    static handle(entity, department, validate, btnElement) {
+      if (AppState.isProcessingAction) return;
+      AppState.isProcessingAction = true;
+      const button = new BusyButton(btnElement, Html.spinner('Processing...'));
+      clearTimeout(AppState.autoSaveTimer);
+      let payload = EditForm.payload();
+      const valPayload = {
+        entity: entity,
+        id: payload.originalId,
+        companyCode: (entity === 'cust' ? payload.originalCompanyCode : payload.originalVendorCompanyCode),
+        custCompanyCode: payload.originalCompanyCode,
+        vendCompanyCode: payload.originalVendorCompanyCode,
+        lastUpdateDate: AppState.currentRecord ? AppState.currentRecord.lastUpdateDate : "",
+        department: department,
+        validate: validate,
+        isUat: AppState.isUat
+      };
+      setTimeout(() => ValidationWorkflow.saveThenToggle(payload, valPayload, button), 10);
+    }
+
+    /** Waits for a running autosave, saves the form, then toggles the sign-off. */
+    static saveThenToggle(payload, valPayload, button) {
+      if (AppState.isSavingBackground) {
+        setTimeout(() => ValidationWorkflow.saveThenToggle(payload, valPayload, button), 200);
+        return;
+      }
+      ServerApi.call('saveStageData', [payload], saveRes => {
+        if (saveRes && saveRes.success) {
+          AppState.currentRecord.lastUpdateDate = saveRes.newLastUpdateDate;
+          valPayload.lastUpdateDate = saveRes.newLastUpdateDate;
+        } else if (saveRes && saveRes.isConflict) {
+          AppState.isProcessingAction = false;
+          button.restore();
+          Conflicts.refresh(Modals.edit);
+          return;
+        }
+        ValidationWorkflow.toggle(valPayload, button);
+      }, err => {
+        AppState.isProcessingAction = false;
+        button.restore();
+        Toast.error("Server Error saving: " + err.message);
+      });
+    }
+
+    static toggle(valPayload, button) {
+      const entity = valPayload.entity;
+      const department = valPayload.department;
+      ServerApi.call('toggleDepartmentValidation', [valPayload], res => {
+        AppState.isProcessingAction = false;
+        button.restore();
+        if (res.success) {
+          const rec = AppState.currentRecord;
+          rec.lastUpdateDate = res.newLastUpdateDate;
+          ValidationWorkflow.applySignOff(rec, entity, department, res.validator);
+          EditModal.refresh();
+          PortalData.load(null, true);
+          if (valPayload.validate) ValidationWorkflow.afterValidate(entity, department);
+          else Toast.success('Validation removed. The section is unlocked for edits.');
+        } else if (res.isConflict) {
+          Conflicts.refresh(Modals.edit);
+        } else {
+          Toast.error('Error: ' + res.message);
+        }
+      }, err => {
+        AppState.isProcessingAction = false;
+        button.restore();
+        Toast.error("Server Error validating: " + err.message);
+      });
+    }
+
+    static applySignOff(rec, entity, department, validator) {
+      if (entity !== 'cust' && !rec.vendorData) rec.vendorData = {};
+      const target = entity === 'cust' ? rec : rec.vendorData;
+      if (Object.prototype.hasOwnProperty.call(VALIDATED_BY_PROPERTY, department)) {
+        target[VALIDATED_BY_PROPERTY[department]] = validator;
+      }
+    }
+
+    /** What happens next: ask for the other side, open the submit dialog, or celebrate. */
+    static afterValidate(entity, department) {
+      const rec = AppState.currentRecord;
+      let prop = Object.prototype.hasOwnProperty.call(VALIDATED_BY_PROPERTY, department) ? VALIDATED_BY_PROPERTY[department] : 'req_validated_by';
+      let custDone = !!rec[prop];
+      let vendDone = !!(rec.vendorData && rec.vendorData[prop]);
+
+      if (!(custDone && vendDone)) {
+        let side = entity === 'cust' ? 'Customer' : 'Vendor';
+        let otherSide = entity === 'cust' ? 'Vendor' : 'Customer';
+        Toast.success(`Success! ${side} side validated. Please ensure you also validate the ${otherSide} side!`);
+        return;
+      }
+
+      let hasAssignees = !!(rec.sc_assignee || rec.tax_assignee || rec.fin_assignee || (rec.vendorData && (rec.vendorData.sc_assignee || rec.vendorData.tax_assignee || rec.vendorData.fin_assignee)));
+      if (department === 'requestor' && !hasAssignees) {
+        let missingFields = EditForm.missingFields();
+        if (missingFields.length > 0) {
+          document.getElementById('successOverlayMessage').innerHTML = 'You have validated both Requestor sides, but <strong>setup data is still missing</strong>.<br><br>Please complete all required fields. Once complete, click the green <strong>"Submit to Validators"</strong> button at the bottom of the page.';
+          Modals.successOverlay.show();
+        } else {
+          Toast.success('Both Requestor sections validated! Ready for submission.');
+          setTimeout(() => { Modals.submitValidation.show(); }, 600);
+        }
+      } else {
+        document.getElementById('successOverlayMessage').innerText = 'You have successfully validated both the Customer and Vendor sides!';
+        Modals.successOverlay.show();
+      }
+    }
+  }
+
+  /** Changing the validator of a department. */
+  class Reassignment {
+    static open(department) {
+      document.getElementById('reassignDept').value = department;
+      document.getElementById('newAssigneeEmail').value = '';
+      Modals.reassign.show();
+    }
+
+    static submit(btnElement) {
+      if (AppState.isProcessingAction) return;
+      AppState.isProcessingAction = true;
+      const button = new BusyButton(btnElement, Html.spinner('Processing...'));
+      const department = document.getElementById('reassignDept').value;
+      const newAssignee = document.getElementById('newAssigneeEmail').value;
+      const reject = message => {
+        AppState.isProcessingAction = false;
+        button.restore();
+        return Toast.error(message);
+      };
+      if (!newAssignee || !department) return reject('Please enter a new assignee email.');
+      if (!EmailPolicy.isCorporate(newAssignee)) return reject('Only @on.com or @on-running.com email addresses are allowed.');
+
+      const rec = AppState.currentRecord;
+      const payload = {
+        id: rec.id,
+        originalCompanyCode: rec.companyCode,
+        originalVendorCompanyCode: rec.vendorData.companyCode,
+        lastUpdateDate: rec ? rec.lastUpdateDate : "",
+        department: department,
+        newAssignee: newAssignee,
+        isUat: AppState.isUat
+      };
+      ServerApi.call('reassignDepartment', [payload], res => {
+        AppState.isProcessingAction = false;
+        button.restore();
+        if (res.success) {
+          Toast.success('Reassignment successful! An email has been sent.');
+          Reassignment.applyToRecord(department, res);
+          Modals.reassign.hide();
+        } else if (res.isConflict) {
+          Conflicts.refresh(Modals.reassign, Modals.edit);
+        } else {
+          Toast.error('Error: ' + res.message);
+        }
+      }, err => {
+        AppState.isProcessingAction = false;
+        button.restore();
+        Toast.error("Server Error reassigning: " + err.message);
+      });
+    }
+
+    static applyToRecord(department, res) {
+      const rec = AppState.currentRecord;
+      const assigneeKey = `${department.split('-')[0]}_assignee`;
+      rec[assigneeKey] = res.newAssignee;
+      rec.vendorData[assigneeKey] = res.newAssignee;
+      rec.lastUpdateDate = res.newLastUpdateDate;
+      let prefix = department === 'supply-chain' ? 'Sc' : department === 'tax' ? 'Tax' : 'Fin';
+      let deptLbl = document.getElementById(`labelDept${prefix}Assignee`);
+      if (deptLbl) {
+        deptLbl.innerText = `Assigned: ${res.newAssignee.split('@')[0]}`;
+        deptLbl.classList.add('assigned');
+      }
+      const index = AppState.requests.findIndex(r => r.id === rec.id && r.companyCode === rec.companyCode);
+      if (index !== -1) AppState.requests[index] = { ...AppState.requests[index], ...rec };
+    }
+  }
+
+  /** "Submit to Validators": saves the form, assigns the three validators and e-mails them. */
+  class ValidatorSubmission {
+    static open() {
+      if (AppState.isProcessingAction) return;
+      ['submitScAssignee', 'submitTaxAssignee', 'submitFinAssignee'].forEach(id => { document.getElementById(id).value = ''; });
+      Modals.submitValidation.show();
+    }
+
+    static confirm(btnElement) {
+      if (AppState.isProcessingAction) return;
+      const scEmail = document.getElementById('submitScAssignee').value.trim();
+      const taxEmail = document.getElementById('submitTaxAssignee').value.trim();
+      const finEmail = document.getElementById('submitFinAssignee').value.trim();
+
+      if (!scEmail || !taxEmail || !finEmail) {
+        Toast.error('Please provide an email address for all three validators.');
+        return;
+      }
+      if (![scEmail, taxEmail, finEmail].every(EmailPolicy.isCorporate)) {
+        Toast.error('Only @on.com or @on-running.com email addresses are allowed.');
+        return;
+      }
+
+      AppState.isProcessingAction = true;
+      const button = new BusyButton(btnElement, Html.spinner('Sending...'));
+      let payload = EditForm.payload();
+      payload.validators = { scAssignee: scEmail, taxAssignee: taxEmail, finAssignee: finEmail };
+
+      ServerApi.call('saveAndTriggerValidation', [payload], res => {
+        AppState.isProcessingAction = false;
+        button.restore();
+        if (res.success) {
+          Modals.submitValidation.hide();
+          Modals.edit.hide();
+          Toast.success('Success! Validators have been notified.');
+          PortalData.load(null, true);
+        } else if (res.isConflict) {
+          Conflicts.refresh(Modals.submitValidation, Modals.edit);
+        } else {
+          Toast.error('Error: ' + res.message);
+        }
+      }, err => {
+        AppState.isProcessingAction = false;
+        button.restore();
+        Toast.error('Server error sending notifications: ' + err.message);
+      });
+    }
+  }
+
+  /** Deleting a draft (from the edit modal or the dashboard row). */
+  class RequestDeletion {
+    static confirmText(id) {
+      return `Are you sure you want to permanently delete the request for IC Code: ${id}?`;
+    }
+
+    static fromModal() {
+      const rec = AppState.currentRecord;
+      if (!rec) return;
+      if (!confirm(RequestDeletion.confirmText(rec.id))) return;
+      if (AppState.isProcessingAction) return;
+      AppState.isProcessingAction = true;
+      const button = new BusyButton(document.getElementById('btnDeleteRequest'), Html.spinner('Deleting...'));
+      let payload = { companyCode: rec.companyCode, id: rec.id, isUat: AppState.isUat };
+      ServerApi.call('deleteRequest', [payload], res => {
+        AppState.isProcessingAction = false;
+        button.restore();
+        if (res.success) {
+          Modals.edit.hide();
+          Toast.success('Request deleted successfully.');
+          PortalData.load(null, true);
+        } else {
+          Toast.error(res.message);
+        }
+      }, err => {
+        AppState.isProcessingAction = false;
+        button.restore();
+        Toast.error('Server error: ' + err.message);
+      });
+    }
+
+    static quickDelete(companyCode, id) {
+      if (!confirm(RequestDeletion.confirmText(id))) return;
+      SyncOverlay.show();
+      ServerApi.call('deleteRequest', [{ companyCode: companyCode, id: id, isUat: AppState.isUat }], res => {
+        SyncOverlay.hide();
+        if (res.success) {
+          Toast.success('Request deleted successfully.');
+          PortalData.load(null, true);
+        } else {
+          Toast.error(res.message);
+        }
+      }, err => {
+        SyncOverlay.hide();
+        Toast.error('Server error: ' + err.message);
+      });
+    }
+  }
+
+  /** Text of the Finance Systems Jira tickets (single and consolidated). */
+  class JiraText {
+    static isChainOf4(rec) {
+      const vRec = rec.vendorData || {};
+      return (rec.companyCode.toUpperCase() !== LegalEntities.MIDDLEMAN && (vRec.companyCode || '').toUpperCase() !== LegalEntities.MIDDLEMAN);
+    }
+
+    static uatNote() {
+      return AppState.isUat ? "NOTE: This request is for the UAT environment - please load the attached DMF files into UAT (not PROD).\n\n" : '';
+    }
+
+    static configurationType(isChainOf4) {
+      return isChainOf4 ? "Chain of 4 (ONCH Middleman)" : "Chain of 2 (Direct)";
+    }
+
+    /** Financial dimensions and the legal entities they must be added in (manual step after the DMF import). */
+    static dimensions(rec, isChainOf4) {
+      const vRec = rec.vendorData || {};
+      return {
+        custDim: `Cost Center: ${rec.costCenter || 'N/A'} | Sales Channel: ${rec.salesChannel || 'N/A'} | Mgmt Country: ${rec.mgmtCountry || 'N/A'}`,
+        vendDim: `Cost Center: ${vRec.costCenter || 'N/A'} | Sales Channel: ${vRec.salesChannel || 'N/A'} | Mgmt Country: ${vRec.mgmtCountry || 'N/A'}`,
+        custLEs: isChainOf4 ? `${rec.companyCode} and ONCH` : `${rec.companyCode}`,
+        vendLEs: isChainOf4 ? `${vRec.companyCode || ''} and ONCH` : `${vRec.companyCode || ''}`
+      };
+    }
+
+    static single(rec) {
+      const vRec = rec.vendorData || {};
+      const isChainOf4 = JiraText.isChainOf4(rec);
+      const setupTypeStr = isChainOf4 ? "New IC Customers and Vendors Setup (Chain of 4)" : "New IC Customer and Vendor Setup";
+      const relationText = isChainOf4 ? "new IC Customers and Vendors" : "new IC Customer and Vendor";
+      const d = JiraText.dimensions(rec, isChainOf4);
+
+      let desc = `Hi Finance Systems Team,\n\nPlease find attached the DMF ZIP files to configure the ${relationText} for ${rec.id}.\n\n`;
+      desc += JiraText.uatNote();
+      desc += `Setup Details:\n`;
+      desc += `• Shared IC Code: ${rec.id}\n`;
+      desc += `• Shipping Company: ${rec.companyCode} (${rec.name || ''})\n`;
+      desc += `• Receiving Company: ${vRec.companyCode || ''} (${vRec.name || ''})\n`;
+      desc += `• Configuration Type: ${JiraText.configurationType(isChainOf4)}\n\n`;
+      desc += `Manual Actions Required (Not importable via DMF):\n`;
+      desc += `• Add Customer financial dimensions -> ${d.custDim}\n`;
+      desc += `  * Required in Legal Entity: ${d.custLEs}\n`;
+      desc += `  * Apply to IC Customer Account: ${rec.id}\n`;
+      desc += `• Add Vendor financial dimensions -> ${d.vendDim}\n`;
+      desc += `  * Required in Legal Entity: ${d.vendLEs}\n`;
+      desc += `  * Apply to IC Vendor Account: ${rec.id}\n\n`;
+      desc += "If this setup is related to Retail:\n";
+      desc += JiraText.RETAIL_NOTE;
+
+      return {
+        summary: `${AppState.isUat ? '[UAT] ' : ''}${setupTypeStr}: ${rec.id} (${rec.companyCode} <> ${vRec.companyCode || ''})`,
+        description: desc
+      };
+    }
+
+    static consolidated(matches) {
+      let desc = `Hi Finance Systems Team,\n\nPlease find attached the consolidated DMF ZIP files containing ${matches.length} intercompany relationships.\n\n`;
+      desc += JiraText.uatNote();
+      desc += `Setup Overview Mappings:\n`;
+      matches.forEach((rec, idx) => {
+        let vRec = rec.vendorData || {};
+        let isChainOf4 = JiraText.isChainOf4(rec);
+        const d = JiraText.dimensions(rec, isChainOf4);
+        desc += `\n[${idx + 1}] Relationship: ${rec.id}\n`;
+        desc += `  • Shipping Company: ${rec.companyCode} (${rec.name || ''})\n`;
+        desc += `  • Receiving Company: ${vRec.companyCode || ''} (${vRec.name || ''})\n`;
+        desc += `  • Configuration Type: ${JiraText.configurationType(isChainOf4)}\n`;
+        desc += `  • Manual Actions Required (Financial Dimensions):\n`;
+        desc += `    - Add Customer Dimensions -> ${d.custDim}\n`;
+        desc += `      * Legal Entity: ${d.custLEs} | Target IC Account: ${rec.id}\n`;
+        desc += `    - Add Vendor Dimensions -> ${d.vendDim}\n`;
+        desc += `      * Legal Entity: ${d.vendLEs} | Target IC Account: ${rec.id}\n`;
+      });
+      desc += `\nIf any of these setups are related to Retail:\n`;
+      desc += JiraText.RETAIL_NOTE;
+
+      return {
+        summary: `${AppState.isUat ? '[UAT] ' : ''}Consolidated IC Customer and Vendor Onboarding: ${matches.length} relationships`,
+        description: desc
+      };
+    }
+
+    static get RETAIL_NOTE() {
+      return "• Manually map 'Copy Purchase order to Customer Reference' to 'Yes' and 'Sales order type value' to 'Replenish' under 'Intercompany sales policies' for Retail IC Customers/Vendors.";
+    }
+  }
+
+  /** The Jira helper modal and the APF ticket that moves requests to "Pending Activation in D365". */
+  class JiraTicket {
+    static openSingle(companyCode, id) {
+      let rec = AppState.requests.find(r => r.id === id && r.companyCode === companyCode);
+      if (!rec) return;
+      const text = JiraText.single(rec);
+      JiraTicket.show('<i class="bi bi-ticket-detailed me-2"></i>Create Finance Systems Jira Ticket', () => {
+        document.getElementById('jiraCompanyCode').value = companyCode;
+        document.getElementById('jiraId').value = id;
+        document.getElementById('apfTicketInput').value = rec.apfTicket || '';
+        document.getElementById('jiraSummary').value = text.summary;
+        document.getElementById('jiraDescription').value = text.description;
+      });
+    }
+
+    static openConsolidated(selectedList) {
+      let matches = AppState.requests.filter(r => selectedList.some(sel => sel.companyCode === r.companyCode && sel.id === r.id));
+      if (matches.length === 0) return;
+      const text = JiraText.consolidated(matches);
+      JiraTicket.show('<i class="bi bi-ticket-detailed me-2"></i>Consolidated Bulk Finance Systems Jira Ticket Helper', () => {
+        document.getElementById('jiraSummary').value = text.summary;
+        document.getElementById('jiraDescription').value = text.description;
+        // The targets travel in the hidden company field; "CONSOLIDATED" marks a bulk ticket.
+        document.getElementById('jiraCompanyCode').value = JSON.stringify(matches.map(m => ({ companyCode: m.companyCode, id: m.id })));
+        document.getElementById('jiraId').value = "CONSOLIDATED";
+        document.getElementById('apfTicketInput').value = '';
+      });
+    }
+
+    static show(titleHtml, fill) {
+      document.getElementById('jiraModalHeaderTitle').innerHTML = titleHtml;
+      document.getElementById('apfTicketStatusUpdateContainer').style.display = 'block';
+      fill();
+      Modals.jira.show();
+    }
+
+    /** Validates the APF ticket and stores it on one or several requests. */
+    static save() {
+      const companyCodeRaw = document.getElementById('jiraCompanyCode').value;
+      const id = document.getElementById('jiraId').value;
+      const inputEl = document.getElementById('apfTicketInput');
+      const rawApf = inputEl.value.trim();
+      const invalid = message => {
+        inputEl.classList.add('border-danger', 'bg-danger-subtle');
+        return Toast.error(message);
+      };
+
+      if (!rawApf) return invalid('Please enter the APF ticket number.');
+      const apfMatch = rawApf.match(/^(?:https?:\/\/[^\s]+\/browse\/)?(APF-\d+)$/i);
+      if (!apfMatch) return invalid('Invalid format. Please enter a valid APF ticket number (e.g., APF-12345).');
+      const cleanApf = apfMatch[1].toUpperCase();
+      inputEl.value = cleanApf;
+      inputEl.classList.remove('border-danger', 'bg-danger-subtle');
+
+      if (id === "CONSOLIDATED") JiraTicket.saveMany(JSON.parse(companyCodeRaw), cleanApf);
+      else JiraTicket.saveOne(companyCodeRaw, id, cleanApf);
+    }
+
+    static saveOne(companyCode, id, cleanApf) {
+      ServerApi.call('saveApfTicket', [companyCode, id, cleanApf, AppState.isUat], res => {
+        if (res && res.success) {
+          Toast.success(`Ticket ${cleanApf} saved. The request moves to "Pending Activation in D365".`);
+          Modals.jira.hide();
+          PortalData.load(null, true);
+        } else {
+          Toast.error('Error: ' + ((res && res.message) || 'could not save the ticket'));
+        }
+      }, err => {
+        Toast.error('Server Error saving ticket: ' + err.message);
+      });
+    }
+
+    /** One call per request; the outcome is reported once all calls have answered. */
+    static saveMany(targets, cleanApf) {
+      let completedCount = 0;
+      let errorsOccured = false;
+      SyncOverlay.show();
+      const finishOne = () => {
+        completedCount++;
+        if (completedCount !== targets.length) return false;
+        SyncOverlay.hide();
+        Modals.jira.hide();
+        return true;
+      };
+      targets.forEach(target => {
+        ServerApi.call('saveApfTicket', [target.companyCode, target.id, cleanApf, AppState.isUat], res => {
+          if (!res || !res.success) errorsOccured = true;
+          if (!finishOne()) return;
+          if (errorsOccured) {
+            Toast.error('Ticket updated with some partial errors. Please verify records on dashboard.');
+          } else {
+            Toast.success(`All ${targets.length} records successfully updated to ${cleanApf}!`);
+          }
+          PortalData.load(null, true);
+        }, err => {
+          errorsOccured = true;
+          if (!finishOne()) return;
+          Toast.error('Server connection error trying to update bulk APF ticket records.');
+          PortalData.load(null, true);
+        });
+      });
+    }
+  }
+</script>

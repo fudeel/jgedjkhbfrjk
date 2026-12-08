@@ -1,0 +1,5 @@
+Hello @here and happy Monday
+
+I was just made aware of a screen that pops up when entering the app - it's needed to run the app and ensure you can write, using the app, on the database (master-data file) which I have shared above.
+
+Thanks in advance for your support

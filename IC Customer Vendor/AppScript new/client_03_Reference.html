@@ -1,0 +1,204 @@
+<script>
+  /* =====================================================================
+     CLIENT 03 · REFERENCE DATA
+     Picklists from the Ref_* tabs: loading, the edit-modal dropdowns,
+     the company → site → warehouse cascade and IC-code resolution.
+     ===================================================================== */
+
+  /** The two sides of a request and the edit-modal fields of each side. */
+  const SIDE_FIELDS = {
+    cust: {
+      company: 'editCustCompanyCode', site: 'editCustSiteId', warehouse: 'editCustWarehouseId',
+      priceGroup: 'editCustDiscountPriceGroupId', taxGroup: 'editCustSalesTaxGroup',
+      costCenter: 'editCustCostCenter', mgmtCountry: 'editCustMgmtCountry', salesChannel: 'editCustSalesChannel'
+    },
+    vend: {
+      company: 'editVendCompanyCode', site: 'editVendSiteId', warehouse: 'editVendWarehouseId',
+      priceGroup: 'editVendPriceVendorGroupId', taxGroup: 'editVendSalesTaxGroup',
+      costCenter: 'editVendCostCenter', mgmtCountry: 'editVendMgmtCountry', salesChannel: 'editVendSalesChannel'
+    }
+  };
+
+  class ReferenceData {
+    /** Loads the picklists of the current environment (answers for another environment are dropped). */
+    static load() {
+      const envAtCall = AppState.isUat;
+      ServerApi.call('getReferenceData', [AppState.isUat], refData => {
+        if (envAtCall !== AppState.isUat) return;
+        AppState.refData = refData;
+        if (!AppState.isUat) LocalCache.write(LocalCache.KEYS.REFERENCE, refData);
+        if (document.getElementById('viewMaster').style.display === 'block') {
+          MasterDataView.render();
+        }
+        ReferenceData.buildDropdowns();
+      }, err => {
+        console.error("Failed to load picklists:", err);
+      });
+    }
+
+    /** Every legal-entity code known to any picklist, upper-cased and sorted. */
+    static allCompanies() {
+      const ref = AppState.refData;
+      let rels = ref.icRelationships || [];
+      let compNames = (ref.companyNames || []).map(c => c.code);
+      let siteCos = (ref.sitesWarehouses || []).map(s => s.companyCode);
+      let taxCos = (ref.salesTaxGroups || []).map(t => t.companyCode);
+      return [...new Set([
+        ...(ref.finAccounts || []),
+        ...compNames,
+        ...siteCos,
+        ...taxCos,
+        ...rels.map(r => r.custCompany),
+        ...rels.map(r => r.vendCompany)
+      ])].filter(Boolean).map(c => String(c).trim().toUpperCase()).sort();
+    }
+
+    /** Fills the edit-modal dropdowns (PROD only: UAT uses free-text inputs). */
+    static buildDropdowns() {
+      if (AppState.isUat) return;
+      const ref = AppState.refData;
+      const allCompanies = ReferenceData.allCompanies();
+      [
+        ['editCustCompanyCode', allCompanies], ['editVendCompanyCode', allCompanies],
+        ['editCustCurrency', ref.currencies], ['editVendCurrency', ref.currencies],
+        ['editCustTerms', ref.terms], ['editVendTerms', ref.terms],
+        ['editCustDeliveryMode', ref.deliveryModes], ['editVendDeliveryMode', ref.deliveryModes],
+        ['editCustDeliveryTerms', ref.deliveryTerms], ['editVendDeliveryTerms', ref.deliveryTerms],
+        ['editCustFinAccount', allCompanies], ['editCustInvoiceAccount', allCompanies],
+        ['editVendInvoiceAccount', allCompanies], ['editVendAccount', allCompanies],
+        ['editCustSunTAFForecastChannelId', ref.forecastChannels]
+      ].forEach(pair => Dom.populateDropdown(pair[0], pair[1]));
+      ReferenceData.buildCostCenterDropdowns();
+    }
+
+    static buildCostCenterDropdowns() {
+      let cSelect = document.getElementById('editCustCostCenter');
+      let vSelect = document.getElementById('editVendCostCenter');
+      if (!(cSelect && vSelect)) return;
+      let cVal = cSelect.value;
+      let vVal = vSelect.value;
+      cSelect.innerHTML = '<option value="">-- Select CostCenter --</option>';
+      vSelect.innerHTML = '<option value="">-- Select CostCenter --</option>';
+      const costCenters = AppState.refData.costCenters;
+      if (costCenters && costCenters.length > 0) {
+        costCenters.forEach(item => {
+          cSelect.innerHTML += `<option value="${item.code}">${item.code}</option>`;
+          vSelect.innerHTML += `<option value="${item.code}">${item.code}</option>`;
+        });
+      }
+      if (cVal) Dom.setDropdownValue('editCustCostCenter', cVal);
+      if (vVal) Dom.setDropdownValue('editVendCostCenter', vVal);
+    }
+
+    /** Company changed: reload its sites, price groups and tax groups; clear the warehouses. */
+    static onCompanyChange(entity) {
+      if (AppState.isUat) return;
+      const f = SIDE_FIELDS[entity === 'cust' ? 'cust' : 'vend'];
+      let coCode = String(document.getElementById(f.company).value || '').trim().toUpperCase();
+      if (!coCode) {
+        Dom.populateDropdown(f.site, []);
+        Dom.populateDropdown(f.warehouse, []);
+        if (entity === 'cust') Dom.populateDropdown('editCustDiscountPriceGroupId', []);
+        if (entity === 'vend') Dom.populateDropdown('editVendPriceVendorGroupId', []);
+        Dom.populateDropdown(f.taxGroup, []);
+        return;
+      }
+      const ref = AppState.refData;
+      const ofCompany = (list, valueOf) => [...new Set((list || [])
+        .filter(item => item.companyCode && item.companyCode.toUpperCase() === coCode).map(valueOf))];
+
+      Dom.populateDropdown(f.site, ofCompany(ref.sitesWarehouses, s => s.siteId));
+      Dom.populateDropdown(f.priceGroup, ofCompany(ref.priceGroups, p => p.priceGroup));
+      Dom.populateDropdown(f.taxGroup, ofCompany(ref.salesTaxGroups, t => t.taxGroup));
+      Dom.populateDropdown(f.warehouse, []);
+    }
+
+    /** Site changed: reload the warehouses of that site. */
+    static onSiteChange(entity) {
+      if (AppState.isUat) return;
+      const f = SIDE_FIELDS[entity === 'cust' ? 'cust' : 'vend'];
+      let coCode = String(document.getElementById(f.company).value || '').trim().toUpperCase();
+      let siteId = String(document.getElementById(f.site).value || '').trim().toUpperCase();
+      if (!coCode || !siteId) {
+        Dom.populateDropdown(f.warehouse, []);
+        return;
+      }
+      let whsForSite = (AppState.refData.sitesWarehouses || []).filter(s =>
+        s.companyCode && s.companyCode.toUpperCase() === coCode &&
+        s.siteId && s.siteId.toUpperCase() === siteId
+      ).map(s => s.warehouseId);
+      Dom.populateDropdown(f.warehouse, [...new Set(whsForSite)]);
+    }
+
+    /** Cost center changed: copy its management country and sales channel. */
+    static onCostCenterChange(entity) {
+      if (AppState.isUat) return;
+      const f = SIDE_FIELDS[entity];
+      let val = document.getElementById(f.costCenter).value;
+      let match = (AppState.refData.costCenters || []).find(c => c.code === val);
+      if (match) {
+        document.getElementById(f.mgmtCountry).value = match.mgmtCountry;
+        document.getElementById(f.salesChannel).value = match.salesChannel;
+      }
+    }
+
+    /** Legal entity of a site / warehouse / store code ('' when unknown). */
+    static companyForSite(site) {
+      if (!site) return '';
+      let upper = String(site).trim().toUpperCase();
+      if (Object.prototype.hasOwnProperty.call(LegalEntities.SITE_ALIASES, upper)) upper = LegalEntities.SITE_ALIASES[upper];
+      const s = (AppState.refData.sitesWarehouses || []).find(x => (x.siteId && x.siteId.toUpperCase() === upper) || (x.warehouseId && x.warehouseId.toUpperCase() === upper) || (x.storeCode && x.storeCode.toUpperCase() === upper));
+      return s ? s.companyCode : '';
+    }
+
+    /** Company name from Ref_CompanyCodeMapping ('' when unknown). */
+    static companyName(code) {
+      const ref = AppState.refData;
+      if (!code || !ref || !ref.companyNames) return '';
+      const m = ref.companyNames.find(c => c.code === String(code).toUpperCase());
+      return m && m.name ? m.name : '';
+    }
+  }
+
+  /** Reads the legal entities hidden in an IC code (ICT_<shipper>_<receiver>). */
+  class IcCodeResolver {
+    /**
+     * @param {string} segment  the shipper (middle) or receiver (suffix) part of the code
+     * @param {boolean} isSender
+     * @param {*} notFound value returned when nothing matches ('' by default)
+     */
+    static resolve(segment, isSender, notFound) {
+      if (!segment) return '';
+      if (isSender && segment === LegalEntities.SENDER_SEGMENT) return LegalEntities.MIDDLEMAN;
+      if (!isSender && segment === LegalEntities.RECEIVER_SEGMENT) return LegalEntities.MIDDLEMAN;
+      // A segment may be a legal-entity code itself.
+      const ref = AppState.refData;
+      if (ref && ref.companyNames) {
+        const directMatch = ref.companyNames.find(c => c.code === segment);
+        if (directMatch) return segment;
+      }
+      const company = ReferenceData.companyForSite(segment);
+      return company ? company : (notFound === undefined ? '' : notFound);
+    }
+
+    /** Splits "ICT_MID_SUFFIX_X" into { midCode: "MID", sufCode: "SUFFIX_X" }. */
+    static segments(code) {
+      const parts = code.split('_');
+      return { parts: parts, midCode: parts[1] || '', sufCode: parts.slice(2).join('_') || '' };
+    }
+
+    /** Chain of 4 when ONCH is on neither side. */
+    static isChainOf4(custCo, vendCo) {
+      return custCo !== LegalEntities.MIDDLEMAN && vendCo !== LegalEntities.MIDDLEMAN;
+    }
+
+    /** Default customer / vendor names of a new pair (ONCH's name in a Chain of 4). */
+    static defaultNames(custCo, vendCo, isChainOf4) {
+      const onchName = ReferenceData.companyName(LegalEntities.MIDDLEMAN) || LegalEntities.MIDDLEMAN_DEFAULT_NAME;
+      return {
+        custName: isChainOf4 ? onchName : (ReferenceData.companyName(vendCo) || vendCo),
+        vendName: isChainOf4 ? onchName : (ReferenceData.companyName(custCo) || custCo)
+      };
+    }
+  }
+</script>

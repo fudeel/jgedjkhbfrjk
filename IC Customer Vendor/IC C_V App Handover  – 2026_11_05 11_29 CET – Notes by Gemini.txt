@@ -1,0 +1,131 @@
+﻿Please rate the new Quick notes tab by taking a short survey.
+IC C/V App Handover 
+
+
+Nov 5, 2026
+Farah Moumene Gurinder Cheema Rhona Geary Federico Politi Fadil Muca
+
+
+Backend script access was granted and data integration workflows were reviewed, with error handling ownership assigned to data owners
+
+
+App architecture and data sources
+* The app backend relies on an AppScript script linked to a Google Sheet master data file.
+* Customers, vendors, and warehouses tabs pull data directly from BigQuery.
+* Parabola flows update specific data tables automatically once a day in the morning.
+* Looker integration supplies legal entity mappings and payment terms data.
+
+
+D365 integration and DMF uploads
+* The tool generates uploader files for DMF imports into D365 tables.
+* Financial dimensions require manual input inside D365 because DMF uploads exclude them.
+* Retail store replenishment IC records require specific parameters set to yes.
+
+
+App validation and production safeguards
+* The production app validates fields against production data to prevent duplicate entries.
+* UAT mode permits free text entry without live validation checks against production systems.
+* Users must ensure required values exist in production before exporting files from the app.
+
+
+Next steps
+* [Federico Politi] Share Project Access: Grant edit access to the app project files and share the Parabola flows and access log file with the team. Provide these materials to ensure all necessary resources are available for review.
+* [Federico Politi] Invite to Test Meeting: Include Fadil in the upcoming production testing meeting with Camila. Ensure that Fadil is invited to observe the real world validation case.
+* [Federico Politi] Distribute File List: Send a consolidated message listing all relevant documentation and data files used in the application. Organize this list to provide clear references for the team.
+* [The group] Request BigQuery Access: Submit a single, unified request to the relevant department to obtain access to all finance and supply chain tables in BigQuery. Consolidate these requirements to avoid repeated approval delays.
+* [The group] Schedule Finance Session: Organize a session with the finance team to explain the Dynamics 365 setup and the handling of various request scenarios. Clarify these processes to support the team during the transition.
+
+
+
+
+
+
+
+
+Want to see more? View the full notes
+Tip: You can always access your full notes from the left sidebar.
+
+
+
+
+
+
+You should review Gemini's notes to make sure they're accurate. Get tips and learn how Gemini takes notes
+Nov 5, 2026
+IC C/V App Handover 
+Invited Farah Moumene Gurinder Cheema Rhona Geary Federico Politi Fadil Muca
+Attachments IC C/V App Handover 
+Meeting records Recording 
+
+
+
+
+Summary
+Backend script access was granted and data integration workflows were reviewed, with error handling ownership assigned to data owners
+
+Backend Access And Data Sources
+Editors received script access to manage app scripts during absences. Consolidated requests for finance and supply chain tables will replace delayed individual submissions.
+
+Error Handling And Validation Rules
+Data owners must resolve missing production values rather than relying on support staff. Production validation checks ensure compulsory fields are completed before file export.
+
+Application Demonstration And Modes
+Live demonstrations showed how selecting locations populates dependent fields in the application. Testing modes bypass system validation to allow rapid file creation.
+
+
+
+
+Next steps
+* [Federico Politi] Share Project Access: Grant edit access to the app project files and share the Parabola flows and access log file with the team. Provide these materials to ensure all necessary resources are available for review.
+* [Federico Politi] Invite to Test Meeting: Include Fadil in the upcoming production testing meeting with Camila. Ensure that Fadil is invited to observe the real world validation case.
+* [Federico Politi] Distribute File List: Send a consolidated message listing all relevant documentation and data files used in the application. Organize this list to provide clear references for the team.
+* [The group] Request BigQuery Access: Submit a single, unified request to the relevant department to obtain access to all finance and supply chain tables in BigQuery. Consolidate these requirements to avoid repeated approval delays.
+* [The group] Schedule Finance Session: Organize a session with the finance team to explain the Dynamics 365 setup and the handling of various request scenarios. Clarify these processes to support the team during the transition.
+
+
+
+
+Details
+App Script Access and Backend Setup: Federico Politi shared the project script with Fadil Muca and Rona, designating them as editors to handle any necessary changes. Federico Politi explained that the backend structure consists of a base script, an index for the front end, and a master data access log file containing onboarding, customer, and vendor tabs. Gurinder Cheema reported visibility issues with reading the screen, prompting Federico Politi to clarify that the base layer represents backend logic rather than readable text. The participants reached a consensus to provide editing access to Fadil Muca and Rona so they can manage app scripts during Federico Politi's absence.
+________________
+
+
+Data Sources Integration and Access Requests: Federico Politi explained that customer, vendor, and warehouse tabs pull data directly from BigQuery via scripts limited by default to 500 lines, which requires individual extractions. Additional data populates via Parabola flows because BigQuery lacked table access, while other tables such as delivery modes and payment terms derive from Looker. Farah Moumene asked if adding these tables to BigQuery was feasible, to which Federico Politi responded that a request submitted a month prior remained unanswered. Federico Politi and Farah Moumene discussed submitting a single, comprehensive request for all finance and supply chain-related tables rather than going through individual approvals, with Federico Politi noting that individual requests take too long.
+________________
+
+
+DMF Mapping and Financial Dimensions: Federico Politi reviewed the mapping file between intake for dynamics and Data Management Framework (DMF) uploader files, focusing primarily on customers and vendors. Federico Politi highlighted that financial dimensions are excluded from DMF uploads per Standard Operating Procedures (SOPs) and Jira tickets, requiring manual input in dynamics. Fadil Muca and Gurinder Cheema discussed trying to understand how data fields are structured and grouped together within the mapping framework. The consensus is that the app generates an uploader file mapping intake fields to actual dynamic tables such as customers v3 and vendors v2.
+________________
+
+
+Retail Replenishment and Intercompany Relationships: Federico Politi detailed the retail replenishment scenario where specific fields must be marked as yes and parameters selected. Farah Moumene offered to run a dedicated session to show Fadil Muca how records are manually created in the system to provide better background. Federico Politi explained the intercompany trading partnership table, which establishes relationships between legal entities and ensures proper chain-of-four routing where Onch sits in the middle. Farah Moumene clarified that specific Dynamics setups like purchase order policies and sales order policies are owned by the supply chain team rather than finance systems.
+________________
+
+
+Error Handling and Ownership Responsibilities: Fadil Muca raised questions about handling errors and missing fields encountered by users during batch jobs in finance systems. Farah Moumene and Federico Politi emphasized that the app support team is not responsible for troubleshooting business process errors or missing master data values in production. Farah Moumene explained that data owners—such as Harry, Melissa, Claire, and Gustavo for respective regions—must request the creation of prerequisite values like sales tax groups through finance systems before customer or vendor creation. The final consensus is that requesters and data owners must resolve missing production values themselves, ensuring support staff do not become bottlenecks.
+________________
+
+
+App Versions and Data Validation Mechanisms: Federico Politi outlined the two versions of the application: a User Acceptance Testing (UAT) version without validation for quick file creation, and a production version that validates fields and checks for duplicate intercompany customers or vendors against production data. Federico Politi noted that the app prevents file export unless compulsory fields are fully completed. Fadil Muca queried whether the support team should investigate upload blocks, and Federico Politi reiterated that the app's production checks ensure 100% confidence that uploaded data exists in production.
+________________
+
+
+Data Refresh Procedures and Flow Management: Federico Politi and Fadil Muca discussed differentiating between data fields (which remain constant) and selectable values (which change as new master data is created). Farah Moumene noted that maintenance should be minimal since tools are mostly used for existing companies, though new legal entities might require initial setup. Federico Politi explained that if a newly created value does not appear in ionizing app checks, users must refresh Google sheets, rerun Parabola flows, or refresh Looker BI schedules to sync the cached data.
+________________
+
+
+App Scenarios and Direct Shipment Handling: Federico Politi and Farah Moumene discussed app scenarios and direct shipment processes, referencing guidance from Melissa. Federico Politi confirmed that users should continue using the current process for direct shipment rather than utilizing the app. Farah Moumene suggested scheduling a session to guide the finance team on handling different scenarios like warehouse-to-warehouse transfers versus direct shipments. The decision is to instruct users to bypass the app for direct shipments and use standard processes.
+________________
+
+
+Application Demonstration and Live Connections: Federico Politi demonstrated creating a new intercompany customer request within the app, showing how selecting locations populates dependent fields like vendor name, search name, and warehouse options. Fadil Muca inquired about live synchronization between the application and Dynamics, prompting Federico Politi to clarify that the app connects live to Google sheets, which sync with databases daily. Federico Politi explained that while request inputs are live, the active master data explorer is cached for performance and requires manual syncing against Google sheets.
+________________
+
+
+UAT Mode and Production Mode Validation: Federico Politi and Farah Moumene demonstrated the UAT mode, where fields become free text entries and system validation is bypassed to allow rapid file creation for testing new legal entities. Farah Moumene explained that UAT mode forces teams to recognize the need to request production value creations properly. Federico Politi emphasized that even in UAT mode, compulsory fields and downstream validators from supply chain, tax, and finance must review the data. Farah Moumene highlighted that historical uploads suffered from phantom data issues where values missing from fields caused system errors, a problem resolved by the app's production validation checks.
+
+
+
+
+You should review Gemini's notes to make sure they're accurate. Get tips and learn how Gemini takes notes
+How is the quality of these specific notes? Take a short survey to let us know your feedback, including how helpful the notes were for your needs.

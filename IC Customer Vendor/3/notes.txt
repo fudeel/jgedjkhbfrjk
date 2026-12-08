@@ -1,0 +1,9 @@
+Hi @here! :wave: Following up on the major updates to the Chain of 2 Requests App I shared last week.
+
+I haven’t received any feedback yet, nor have I gotten confirmation on the action items and the UAT testing phase. I want to make sure nobody is blocked, missing access, or unsure of the next steps before we move forward with the rollout.
+
+To help us get aligned and comfortably move through the UAT phase, I’ll be scheduling a quick live feedback session. We can use this time to run through test scenarios together and confirm our go-live readiness.
+
+Please also keep in mind that any feedback you provide now is incredibly valuable as getting this foundation right will directly ensure that our upcoming Chain-of-4 version is robust and complete! (Note: The Chain-of-4 logic is still in development, so our live testing will focus strictly on the Chain of 2 flow).
+
+Keep an eye out for a calendar invite shortly. Thanks everyone! :fox_face:"

@@ -1,0 +1,72 @@
+<script>
+  /* =====================================================================
+     CLIENT 02 · STATE
+     The single, explicit store of everything the page remembers, plus
+     the browser cache (localStorage) of picklists and master data.
+     ===================================================================== */
+
+  /** Page state. Modules read and write it here instead of in loose globals. */
+  const AppState = {
+    isUat: (INITIAL_ENV === 'UAT'),
+    dataLoadSeq: 0,                 // invalidates late answers after an environment switch
+    requests: [],                   // getRequests() result
+    masterCustomers: [],
+    masterVendors: [],
+    refData: {},                    // getReferenceData() result
+    activeCardStage: 'All',
+    activeRole: 'all',
+    activeMasterCategory: 'customers',
+    currentRecord: null,            // the request open in the edit modal
+    lastCompletionState: null,      // section completeness seen at the last UI refresh
+    isProcessingAction: false,      // one user action at a time
+    isFetchingData: false,
+    autoSaveTimer: null,
+    isSavingBackground: false,
+    pendingSave: false,
+    derivedNewCustomerData: {},     // the draft prepared by the "New IC Relationship" modal
+    uatCheckTimer: null,
+    uatCheckSeq: 0
+  };
+
+  // Inline handlers of the page read `isUatMode` (e.g. oninput="... if(isUatMode) scheduleUatCheck();").
+  Object.defineProperty(window, 'isUatMode', {
+    configurable: true,
+    get() { return AppState.isUat; }
+  });
+
+  // Records accepted in the DMF import preview, waiting for "Confirm Import".
+  window.pendingDmfPayload = [];
+
+  /** Browser cache of reference data and master data (PROD only). */
+  class LocalCache {
+    static get KEYS() {
+      return {
+        REFERENCE: 'REFERENCE_DATA_CACHE',
+        MASTER_CUSTOMERS: 'MASTER_CUSTOMERS_CACHE',
+        MASTER_VENDORS: 'MASTER_VENDORS_CACHE',
+        PICKLIST_VERSION: 'PICKLIST_VER'
+      };
+    }
+
+    /** Bump to force every browser to reload the complete Legal Entities list. */
+    static get PICKLIST_VERSION() {
+      return 'v3_dynamic_les';
+    }
+
+    static ensurePicklistVersion() {
+      if (localStorage.getItem(LocalCache.KEYS.PICKLIST_VERSION) !== LocalCache.PICKLIST_VERSION) {
+        localStorage.removeItem(LocalCache.KEYS.REFERENCE);
+        localStorage.setItem(LocalCache.KEYS.PICKLIST_VERSION, LocalCache.PICKLIST_VERSION);
+      }
+    }
+
+    static read(key) {
+      return localStorage.getItem(key);
+    }
+
+    /** Writes JSON; a full or blocked storage is ignored. */
+    static write(key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+    }
+  }
+</script>

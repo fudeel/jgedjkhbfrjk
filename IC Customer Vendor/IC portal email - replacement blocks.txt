@@ -1,0 +1,149 @@
+IC portal email notification replacements
+
+Use the original line numbers in the files shared with this chat. Work from top to bottom in this guide. The blocks are listed from the bottom of each source file upward so the line numbers stay valid. Replace each indicated range in full. Copy only the text between BEGIN CODE and END CODE.
+
+AppScript App/Code.gs
+=====================
+
+Lines 1324–1329   |   reassignDepartment
+First line contains  sendEmailNotification(payload.newAssignee
+BEGIN CODE
+    const mailWarning = sendEmailNotification(payload.newAssignee, subject, body, {
+      action: 'reassign ' + payload.department, icCode: payload.id, appUrl: appUrl
+    });
+    return {
+      success: true,
+      newAssignee: payload.newAssignee,
+      newLastUpdateDate: newTime.getTime(),
+      mailWarning: mailWarning
+    };
+END CODE
+
+Line 1278   |   checkAndNotifyIfFullyValidatedFast
+First line contains  sendEmailNotification(requestorEmail
+BEGIN CODE
+      return sendEmailNotification(requestorEmail, subject, body, {
+        action: 'notify requestor of approval', icCode: id, appUrl: appUrl
+      });
+END CODE
+
+Lines 1230–1243   |   toggleDepartmentValidation
+First line contains  // OPTIMIZATION: Decouple heavy evaluateStage
+BEGIN CODE
+    let mailWarning = '';
+    if (payload.validate) {
+      if (payload.entity === 'cust') cData[cRowIndex][validationColumn] = valUser;
+      if (payload.entity === 'vend' && vRowIndex !== -1) vData[vRowIndex][validationColumn] = valUser;
+      mailWarning = checkAndNotifyIfFullyValidatedFast(
+        cData[cRowIndex], vRowIndex !== -1 ? vData[vRowIndex] : null
+      ) || '';
+    }
+
+    return {
+      success: true,
+      validator: valUser,
+      newLastUpdateDate: newTime.getTime(),
+      mailWarning: mailWarning
+    };
+END CODE
+
+Lines 171–184   |   triggerValidatorEmails
+First line contains  assignments.forEach(function(item)
+BEGIN CODE
+    const warnings = [];
+    assignments.forEach(function(item) {
+      const subject = `[IC Portal] Action Required: Validate ${item.dept} Setup for ${payload.id}`;
+      const body = `
+        <p>Hello,</p>
+        <p>The relationship <strong>[${payload.companyCode}] &lt;-&gt; [${payload.vendorCompanyCode}] - ${payload.id}</strong> is ready for ${item.dept} validation.</p>
+        <p>Please review both the Customer and Vendor sections.</p>
+        <p><a href="${appUrl}">Open IC Portal</a></p>`;
+      const warning = sendEmailNotification(item.email, subject, body, {
+        action: 'submit ' + item.dept, icCode: payload.id, appUrl: appUrl
+      });
+      if (warning) warnings.push(item.dept + ' — ' + warning);
+    });
+    return { success: true, mailWarning: warnings.join(' ') };
+END CODE
+
+Lines 87–127   |   sendEmailNotification
+First line contains  function sendEmailNotification(
+BEGIN CODE
+function sendEmailNotification(to, subject, bodyContent, details) {
+  details = details || {};
+  const recipients = String(to || '').split(',').map(s => s.trim());
+  const log = {
+    id: Utilities.getUuid(),
+    environment: UAT_MODE ? 'UAT' : 'PROD',
+    action: details.action || 'notification',
+    icCode: details.icCode || '',
+    to: recipients.join(', ')
+  };
+
+  const corporateEmail = /^[^\s@,;<>]+@(?:on\.com|on-running\.com)$/i;
+  if (!recipients.every(address => corporateEmail.test(address))) {
+    console.warn(JSON.stringify({ ...log, status: 'invalid_recipient' }));
+    return 'Check the recipient address. Email was not sent. Log ID ' + log.id;
+  }
+
+  const title = (UAT_MODE ? '[UAT] ' : '') + subject;
+  const heading = 'Intercompany Onboarding Portal' + (UAT_MODE ? ' (UAT)' : '');
+  const color = UAT_MODE ? '#fd7e14' : '#0d6efd';
+  const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #e0e0e0">
+    <h2 style="margin:0;padding:16px 20px;background:${color};color:white">${heading}</h2>
+    <div style="padding:20px;line-height:1.5">${bodyContent}</div>
+  </div>`;
+  const plain = [title, details.icCode, details.appUrl].filter(Boolean).join('\n\n');
+
+  console.info(JSON.stringify({ ...log, status: 'attempt' }));
+  try {
+    MailApp.sendEmail({ to: recipients.join(','), subject: title, body: plain, htmlBody: html });
+  } catch (error) {
+    console.error(JSON.stringify({ ...log, status: 'send_error', error: String(error) }));
+    return 'Apps Script could not confirm the email send. Log ID ' + log.id;
+  }
+  console.info(JSON.stringify({ ...log, status: 'accepted' }));
+  return '';
+}
+END CODE
+
+AppScript App/index.html
+========================
+
+Line 3624   |   confirmSubmitForValidation
+First line contains  showToast('Success! Validators have been notified.
+BEGIN CODE
+            if (res.mailWarning) {
+              showToast('Validator assignments saved. ' + res.mailWarning, 'error');
+            } else {
+              showToast('Validator assignments saved. Apps Script accepted all three emails.', 'success');
+            }
+END CODE
+
+Line 2171   |   handleValidation (immediately after updateModalUI, inside the success handler for toggleDepartmentValidation)
+First line contains  loadPortalData(null, true);
+BEGIN CODE
+                    loadPortalData(null, true);
+                    if (res.mailWarning) {
+                      showToast('Validation saved. ' + res.mailWarning, 'error');
+                      return;
+                    }
+END CODE
+
+Line 1506   |   submitReassignment
+First line contains  showToast('Reassignment successful!
+BEGIN CODE
+            if (res.mailWarning) {
+              showToast('Reassignment saved. ' + res.mailWarning, 'error');
+            } else {
+              showToast('Reassignment saved. Apps Script accepted the email.', 'success');
+            }
+END CODE
+
+Verification
+
+In Apps Script, open Executions and select the call to saveAndTriggerValidation, reassignDepartment, or toggleDepartmentValidation. In the logs, match the IC code, environment, action and intended recipient. A portal warning includes the same id as the log entry.
+
+attempt means the helper is about to call MailApp. accepted means MailApp returned normally. An invalid_recipient entry indicates a missing or invalid address, and send_error contains the exception reported by Apps Script. An accepted send still requires an inbox check to establish delivery.
+
+A validation submission attempts all three departmental messages and lists any failures individually. Reassignment and sign-off retain their saved state if email fails. Check the log before resubmitting to avoid duplicate messages.

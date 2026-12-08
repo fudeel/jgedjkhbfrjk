@@ -1,0 +1,15 @@
+Hello @here, hope all is well!
+
+A lot of work has been done on the IC Customer/Vendor Intake App and planning to deliver soon a version which also includes Chain of 4 (as well as Co2) and a UAT-ready form to meet the requirements shared via latest feedback from @matthew.rawsthorne,@melissa.walker, @lena.lin or @kruthika.deepak. I will delay the official release of this to Monday 19 (from Thu 15) but will be sharing already info and links already on Friday.
+
+I have also implemented an import tool which would potentially allow the upload of any open request that is currently sitting in a ticket - this requires the excel/csv file that is usually compiled.
+
+Although the app is almost ready to go live, seems we still have issues in identifying where the ownership for the SC section validation should be - I cannot help with this unfortunately but we do need a list of who should be validating it. For Tax and Finance we're unifying ownership centrally at HQ Finance.
+
+Also, haven't got much feedback but it would be good to know now whether these two sections (screenshot attached) might need to be revisited if Requestor won't be responsible for providing address info or if SC won't be validating the SC related fields.
+
+Unfortunately I had (and still having) issues with Gemini Pro so changes and improvements have been slowing down in the last 4 days.
+
+Thank you all for the understanding.
+
+CC @yvonne @gurinder.cheema @farah.moumene (edited)

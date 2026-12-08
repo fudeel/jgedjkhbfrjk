@@ -1,0 +1,217 @@
+<script>
+  /* =====================================================================
+     CLIENT 11 · ENVIRONMENT, START-UP AND PAGE API
+     PROD/UAT switching (UAT turns picklists into free-text inputs), the
+     page start-up, and the global functions the HTML markup calls
+     (onclick / onchange / oninput attributes). Those functions keep their
+     original names and only delegate to the classes above.
+     ===================================================================== */
+
+  /** Edit-modal dropdowns that become free-text inputs in UAT. */
+  const UAT_SELECT_IDS = [
+    'editCustCompanyCode', 'editVendCompanyCode', 'editCustDeliveryMode', 'editCustDeliveryTerms',
+    'editCustSiteId', 'editCustWarehouseId', 'editCustDiscountPriceGroupId',
+    'editCustSalesTaxGroup', 'editCustInvoiceAccount', 'editCustCurrency',
+    'editCustTerms', 'editCustFinAccount', 'editCustCostCenter', 'editVendDeliveryMode', 'editVendDeliveryTerms',
+    'editVendSiteId', 'editVendWarehouseId', 'editVendPriceVendorGroupId', 'editVendSalesTaxGroup',
+    'editVendInvoiceAccount', 'editVendCurrency', 'editVendTerms', 'editVendCostCenter', 'editVendAccount'
+  ];
+  /** Read-only (derived) fields that become editable in UAT. */
+  const UAT_READONLY_IDS = ['editCustMgmtCountry', 'editCustSalesChannel', 'editVendMgmtCountry', 'editVendSalesChannel'];
+  const UAT_COUNTRY_IDS = ['editCustAddrCountry', 'editVendAddrCountry'];
+
+  /** Swaps the edit-modal pickers for free-text inputs (UAT) and back (PROD). */
+  class UatFreeTextForm {
+    static setEnabled(enable) {
+      if (enable) {
+        UAT_SELECT_IDS.forEach(UatFreeTextForm.toTextInput);
+        UAT_READONLY_IDS.forEach(id => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.readOnly = false;
+          el.classList.remove('bg-light');
+          el.placeholder = 'Free text';
+        });
+        UAT_COUNTRY_IDS.forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.removeAttribute('maxlength');
+        });
+      } else {
+        UAT_SELECT_IDS.forEach(UatFreeTextForm.restoreSelect);
+        UAT_READONLY_IDS.forEach(id => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.readOnly = true;
+          el.classList.add('bg-light');
+          el.placeholder = '';
+        });
+        UAT_COUNTRY_IDS.forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.setAttribute('maxlength', '3');
+        });
+      }
+    }
+
+    static toTextInput(id) {
+      const sel = document.getElementById(id);
+      if (!sel || sel.tagName !== 'SELECT') return;
+      if (!UatFreeTextForm.originalHtml[id]) UatFreeTextForm.originalHtml[id] = sel.outerHTML;
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.id = id;
+      input.className = sel.className.replace('form-select', 'form-control') + ' uat-free-input';
+      const style = sel.getAttribute('style');
+      if (style) input.setAttribute('style', style);
+      input.placeholder = 'Free text';
+      input.autocomplete = 'off';
+      input.setAttribute('oninput', 'updateModalUI()');
+      input.value = sel.value;
+      sel.replaceWith(input);
+    }
+
+    static restoreSelect(id) {
+      const el = document.getElementById(id);
+      if (!el || el.tagName !== 'INPUT' || !UatFreeTextForm.originalHtml[id]) return;
+      el.outerHTML = UatFreeTextForm.originalHtml[id];
+    }
+
+    /** After an autosave renamed a company, show the stored (normalised) code unless the user is typing in it. */
+    static syncCompanyInput(id, value) {
+      if (!AppState.isUat || !value) return;
+      const el = document.getElementById(id);
+      if (el && el.tagName === 'INPUT' && document.activeElement !== el && el.value !== value) el.value = value;
+    }
+  }
+  /** outerHTML of each original <select>, to restore it when leaving UAT. */
+  UatFreeTextForm.originalHtml = {};
+
+  /** PROD ⇄ UAT switch. */
+  class EnvironmentController {
+    static switchTo(wantUat) {
+      wantUat = !!wantUat;
+      if (wantUat === AppState.isUat) return;
+      if (AppState.isProcessingAction || AppState.isSavingBackground) {
+        const t = document.getElementById('uatModeToggle');
+        if (t) t.checked = AppState.isUat;
+        Toast.error('Please wait until the current action has finished.');
+        return;
+      }
+      AppState.isUat = wantUat;
+      ServerApi.call('logEnvironmentSwitch', [AppState.isUat]);
+      AppState.dataLoadSeq++;
+      AppState.isFetchingData = false;
+      clearTimeout(AppState.uatCheckTimer);
+      AppState.uatCheckSeq++;
+      AppState.requests = [];
+      AppState.currentRecord = null;
+      AppState.masterCustomers = [];
+      AppState.masterVendors = [];
+      AppState.refData = {};
+      EnvironmentController.apply();
+      if (!AppState.isUat) PortalData.loadCached();
+      DashboardStats.update();
+      RequestBoard.render();
+      ReferenceData.load();
+      PortalData.load();
+      Toast.success(AppState.isUat ? 'UAT mode ON: free-text entry, saved in the UAT database.' : 'UAT mode OFF: standard PROD process with master data validation.');
+    }
+
+    /** Banner, badges, tabs and form controls of the current environment. */
+    static apply() {
+      const isUat = AppState.isUat;
+      document.body.classList.toggle('uat-mode', isUat);
+      const toggle = document.getElementById('uatModeToggle');
+      if (toggle) toggle.checked = isUat;
+      Dom.show('uatBanner', isUat, 'block');
+      Dom.show('envBadge', isUat, 'inline-block');
+      Dom.show('uatEditNotice', isUat, 'block');
+      Dom.show('uatNewFields', isUat, 'block');
+      const masterTab = document.getElementById('tab-master');
+      if (masterTab && masterTab.parentElement) masterTab.parentElement.style.display = isUat ? 'none' : '';
+      if (isUat) Dashboard.switchView('requests');
+      const syncBtn = document.getElementById('btnSyncMaster');
+      if (syncBtn) {
+        syncBtn.disabled = false;
+        syncBtn.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Sync';
+      }
+      UatFreeTextForm.setEnabled(isUat);
+      UatNewRequestForm.reset();
+    }
+  }
+
+  /** Page start-up. */
+  class PortalApp {
+    static init() {
+      LocalCache.ensurePicklistVersion();
+      Modals.init();
+
+      ServerApi.call('getCurrentUser', [], user => { document.getElementById('currentUserDisplay').innerText = user; },
+        err => { console.error("Server Error: " + err.message); });
+
+      EnvironmentController.apply();
+      if (!AppState.isUat) PortalData.loadCached();
+      Modals.startupRole.show();
+      ReferenceData.load();
+      PortalData.load();
+      AutoSave.bind();
+    }
+  }
+
+  window.onload = PortalApp.init;
+
+  // ---------------------------------------------------------------------
+  // Page API: functions named in the HTML (onclick, onchange, oninput…).
+  // ---------------------------------------------------------------------
+
+  // Environment, role and navigation
+  function setEnvironment(wantUat) { EnvironmentController.switchTo(wantUat); }
+  function confirmStartupRole(role) { Dashboard.confirmStartupRole(role); }
+  function setGlobalRole(role) { Dashboard.setRole(role); }
+  function switchView(view) { Dashboard.switchView(view); }
+  function setCardFilter(stage) { Dashboard.setCardFilter(stage); }
+  function loadPortalData(btnElement = null, silent = false) { PortalData.load(btnElement, silent); }
+  function renderRequests() { RequestBoard.render(); }
+
+  // Master data tab
+  function onMasterCategoryChange(cat) { MasterDataView.setCategory(cat); }
+  function renderMasterData() { MasterDataView.render(); }
+  function syncMasterData(isManual = false) { MasterDataView.sync(isManual); }
+
+  // Dashboard export selection
+  function onValidatedCheckChange(domSuffix) { ValidatedSelection.refresh(domSuffix); }
+  function toggleSelectAllValidated(domSuffix, masterCb) { ValidatedSelection.toggleAll(domSuffix, masterCb); }
+  function exportSelectedValidated(btnElement, domSuffix) { DmfExport.exportSelected(btnElement, domSuffix); }
+
+  // DMF import
+  function handleDmfImport(event) { return DmfImport.handle(event); }
+  function confirmDmfImport() { DmfImport.confirm(); }
+
+  // New IC relationship
+  function openNewModal() { NewRequestModal.open(); }
+  function verifySharedIcCode() { NewRequestModal.verifyIcCode(); }
+  function resetCodeFeedback() { NewRequestModal.resetCodeFeedback(); }
+  function scheduleUatCheck() { UatNewRequestForm.scheduleCheck(); }
+  function onUatCompanyInput(inputEl) { UatNewRequestForm.onCompanyInput(inputEl); }
+  function submitNewCustomer(btnElement) { NewRequestModal.submit(btnElement); }
+
+  // Edit modal
+  function updateModalUI() { EditModal.refresh(); }
+  function onModalRoleChange() { EditModal.onRoleChange(); }
+  function handleCompanyChange(entity) { ReferenceData.onCompanyChange(entity); }
+  function handleSiteChange(entity) { ReferenceData.onSiteChange(entity); }
+  function handleCustCostCenterChange() { ReferenceData.onCostCenterChange('cust'); }
+  function handleVendCostCenterChange() { ReferenceData.onCostCenterChange('vend'); }
+  function saveRecord(btnElement) { RecordSaver.save(btnElement); }
+  function handleValidation(entity, department, validate, btnElement) { ValidationWorkflow.handle(entity, department, validate, btnElement); }
+  function promptDeleteRequest() { RequestDeletion.fromModal(); }
+
+  // Reassignment and submission to validators
+  function openReassignModal(department) { Reassignment.open(department); }
+  function submitReassignment(btnElement) { Reassignment.submit(btnElement); }
+  function submitForValidation() { ValidatorSubmission.open(); }
+  function confirmSubmitForValidation(btnElement) { ValidatorSubmission.confirm(btnElement); }
+
+  // Jira helper
+  function copyToClipboard(elementId) { Clipboard.copy(elementId); }
+  function saveJiraTicket() { JiraTicket.save(); }
+</script>

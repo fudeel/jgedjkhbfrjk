@@ -1,0 +1,307 @@
+<script>
+  /* =====================================================================
+     CLIENT 09 · DMF IMPORT
+     Reads D365 Customers V3 / Vendors V2 workbooks in the browser,
+     checks them against the picklists, shows a preview and imports the
+     accepted records.
+     ===================================================================== */
+
+  /**
+   * Column → record property mappings, applied in this order. Each value is
+   * `row[column] || current value || default`, so several files can complete one record.
+   */
+  const DMF_IMPORT_MAPPINGS = {
+    customer: [
+      ['rec', 'custName', 'ORGANIZATIONNAME', ''], ['rec', 'nameAlias', 'NAMEALIAS', ''],
+      ['rec', 'currency', 'SALESCURRENCYCODE', ''], ['rec', 'deliveryMode', 'DELIVERYMODE', ''],
+      ['rec', 'deliveryTerms', 'DELIVERYTERMS', ''], ['rec', 'siteId', 'SITEID', ''],
+      ['rec', 'warehouseId', 'WAREHOUSEID', ''], ['rec', 'languageId', 'LANGUAGEID', 'en-us'],
+      ['cust', 'salesTaxGroup', 'SALESTAXGROUP', ''], ['cust', 'taxId', 'TAXEXEMPTNUMBER', ''],
+      ['cust', 'terms', 'PAYMENTTERMS', ''], ['cust', 'invoiceAccount', 'INVOICEACCOUNT', ''],
+      ['cust', 'discountPriceGroupId', 'DISCOUNTPRICEGROUPID', ''], ['cust', 'partyType', 'PARTYTYPE', 'Organization'],
+      'excludeCredit', // CREDMANEXCLUDE is only applied when present
+      ['cust', 'sunTAFForecastChannelId', 'SUNTAFFORECASTCHANNEL', ''], ['cust', 'sunTAFReleaseThreshold', 'sunTAFReleaseOrderDateThreshold', ''],
+      ['cust', 'sunTAFReleaseThreshMethod', 'sunTAFReleaseThresholdMethod', ''],
+      ['cust', 'addrName', 'ADDRESSDESCRIPTION', ''], ['cust', 'addrCountry', 'ADDRESSCOUNTRYREGIONID', ''],
+      ['cust', 'addrZip', 'ADDRESSZIPCODE', ''], ['cust', 'addrStreet', 'ADDRESSSTREET', ''],
+      ['cust', 'addrCity', 'ADDRESSCITY', ''], ['cust', 'addrState', 'ADDRESSSTATE', ''],
+      ['cust', 'addrCounty', 'ADDRESSCOUNTY', ''], ['cust', 'addrDistrict', 'ADDRESSDISTRICTNAME', '']
+    ],
+    vendor: [
+      ['rec', 'vendName', 'VENDORORGANIZATIONNAME', ''], ['vend', 'nameAlias', 'VENDORSEARCHNAME', ''],
+      ['vend', 'siteId', 'DEFAULTPURCHASESITEID', ''], ['vend', 'warehouseId', 'DEFAULTPROCUMENTWAREHOUSEID', ''],
+      ['vend', 'terms', 'DEFAULTPAYMENTTERMSNAME', ''], ['vend', 'currency', 'CURRENCYCODE', ''],
+      ['vend', 'salesTaxGroup', 'SALESTAXGROUPCODE', ''], ['vend', 'invoiceAccount', 'INVOICEVENDORACCOUNTNUMBER', ''],
+      ['vend', 'discountPriceGroupId', 'PRICEVENDORGROUPID', ''], ['vend', 'partyType', 'VENDORPARTYTYPE', 'Organization'],
+      ['vend', 'purchaseOrderPoolId', 'DEFAULTPURCHASEORDERPOOLID', 'Bulk'],
+      ['vend', 'addrName', 'ADDRESSDESCRIPTION', ''], ['vend', 'addrCountry', 'ADDRESSCOUNTRYREGIONID', ''],
+      ['vend', 'addrZip', 'ADDRESSZIPCODE', ''], ['vend', 'addrStreet', 'ADDRESSSTREET', ''],
+      ['vend', 'addrCity', 'ADDRESSCITY', ''], ['vend', 'addrState', 'ADDRESSSTATEID', ''],
+      ['vend', 'addrCounty', 'ADDRESSCOUNTYID', ''], ['vend', 'addrDistrict', 'ADDRESSDISTRICTNAME', '']
+    ]
+  };
+
+  /** Workbook rows → one record per IC code. */
+  class DmfFileParser {
+    static async parse(files) {
+      let parsedRecords = {};
+      for (let i = 0; i < files.length; i++) {
+        let data = await files[i].arrayBuffer();
+        let workbook = XLSX.read(new Uint8Array(data), { type: 'array' });
+        let json = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { raw: false });
+        json.forEach(row => DmfFileParser.addRow(parsedRecords, row));
+      }
+      return Object.values(parsedRecords);
+    }
+
+    static addRow(parsedRecords, row) {
+      let id = String(row['CUSTOMERACCOUNT'] || row['VENDORACCOUNTNUMBER'] || row['CUSTOMERACCOUNTNUMBER'] || '').trim().toUpperCase();
+      if (!id) return;
+      if (DmfFileParser.isGeneratedMiddlemanRow(id, row)) return;
+
+      if (!parsedRecords[id]) parsedRecords[id] = { id: id, cust: {}, vend: {} };
+      const rec = parsedRecords[id];
+      if (row['CUSTOMERACCOUNT']) DmfFileParser.apply(rec, row, DMF_IMPORT_MAPPINGS.customer);
+      if (row['VENDORACCOUNTNUMBER'] && !row['VENDORLEGALENTITYID']) DmfFileParser.apply(rec, row, DMF_IMPORT_MAPPINGS.vendor);
+    }
+
+    /** In a Chain of 4 the ONCH middleman rows (IC TRANS / IC SUPPLY sites, CH_DISTR tax) are regenerated on export. */
+    static isGeneratedMiddlemanRow(id, row) {
+      const segments = IcCodeResolver.segments(id);
+      let isChainOf4 = (segments.midCode !== LegalEntities.SENDER_SEGMENT && segments.sufCode !== LegalEntities.RECEIVER_SEGMENT);
+      let rawSite = String(row['SITEID'] || row['DEFAULTPURCHASESITEID'] || '').toUpperCase();
+      let rawTax = String(row['SALESTAXGROUP'] || row['SALESTAXGROUPCODE'] || '').toUpperCase();
+      return isChainOf4 && (rawSite.includes('IC SUPPLY') || rawTax.includes('CH_DISTR') || rawTax === 'CH_DOM_S_S' || rawSite.includes('IC '));
+    }
+
+    static apply(rec, row, mappings) {
+      mappings.forEach(m => {
+        if (m === 'excludeCredit') {
+          if (row['CREDMANEXCLUDE']) rec.cust.excludeCredit = (row['CREDMANEXCLUDE'] === 'Yes');
+          return;
+        }
+        const target = m[0] === 'rec' ? rec : rec[m[0]];
+        target[m[1]] = row[m[2]] || target[m[1]] || m[3];
+      });
+    }
+  }
+
+  /**
+   * PROD checks of an imported record against the picklists. Invalid values are
+   * cleared (the user fills them in later) and reported as warnings.
+   */
+  class DmfRecordSanitizer {
+    constructor(refData) {
+      this.ref = refData || {};
+    }
+
+    list(name) {
+      return (this.ref && this.ref[name]) || [];
+    }
+
+    /** Clears holder[prop] when it is set but not accepted. */
+    static clearUnless(holder, prop, isAccepted, label, warnings) {
+      if (holder && holder[prop] && !isAccepted(holder[prop])) {
+        warnings.push(`Cleared invalid ${label} '${holder[prop]}'`);
+        holder[prop] = '';
+      }
+    }
+
+    sanitize(rec, companyCode, vendorCompanyCode, warnings) {
+      const clear = DmfRecordSanitizer.clearUnless;
+      const ofCompany = (listName, code, valueOf) => this.list(listName)
+        .filter(x => x.companyCode && x.companyCode.toUpperCase() === code.toUpperCase()).map(valueOf);
+
+      let method = (rec.cust.sunTAFReleaseThreshMethod || '').trim();
+      if (!method || method.toUpperCase() === 'QTY' || method.toUpperCase() === 'QUANTITY') {
+        rec.cust.sunTAFReleaseThreshMethod = 'Quantity';
+      } else if (!['None', 'Price', 'Quantity'].includes(method)) {
+        warnings.push(`Reset invalid Threshold Method '${method}' to 'Quantity'`);
+        rec.cust.sunTAFReleaseThreshMethod = 'Quantity';
+      }
+
+      const currencies = this.list('currencies');
+      clear(rec, 'currency', v => currencies.includes(v), 'Currency', warnings);
+      clear(rec.vend, 'currency', v => currencies.includes(v), 'Vend Currency', warnings);
+
+      const delModes = this.list('deliveryModes');
+      clear(rec, 'deliveryMode', v => delModes.includes(v), 'Del. Mode', warnings);
+      clear(rec.vend, 'deliveryMode', v => delModes.includes(v), 'Vend Del. Mode', warnings);
+      const delTerms = this.list('deliveryTerms');
+      clear(rec, 'deliveryTerms', v => delTerms.includes(v), 'Del. Terms', warnings);
+      clear(rec.vend, 'deliveryTerms', v => delTerms.includes(v), 'Vend Del. Terms', warnings);
+
+      const terms = this.list('terms');
+      clear(rec.cust, 'terms', v => terms.includes(v.toString()), 'Cust Terms', warnings);
+      clear(rec.vend, 'terms', v => terms.includes(v.toString()), 'Vend Terms', warnings);
+
+      this.siteAndWarehouse(rec, companyCode, 'Cust', warnings);
+      this.siteAndWarehouse(rec.vend, vendorCompanyCode, 'Vend', warnings);
+
+      const channels = this.list('forecastChannels');
+      clear(rec.cust, 'sunTAFForecastChannelId', v => channels.includes(v), 'Forecast Channel', warnings);
+
+      // Tax and price groups are only checked when the company has any.
+      const withinCompany = (listName, code, valueOf) => v => {
+        const valid = ofCompany(listName, code, valueOf);
+        return !(valid.length > 0 && !valid.includes(v.toUpperCase()));
+      };
+      clear(rec.cust, 'salesTaxGroup', withinCompany('salesTaxGroups', companyCode, t => t.taxGroup.toUpperCase()), 'Cust Tax', warnings);
+      clear(rec.vend, 'salesTaxGroup', withinCompany('salesTaxGroups', vendorCompanyCode, t => t.taxGroup.toUpperCase()), 'Vend Tax', warnings);
+      clear(rec.cust, 'discountPriceGroupId', withinCompany('priceGroups', companyCode, p => p.priceGroup.toUpperCase()), 'Cust Price Grp', warnings);
+      clear(rec.vend, 'discountPriceGroupId', withinCompany('priceGroups', vendorCompanyCode, p => p.priceGroup.toUpperCase()), 'Vend Price Grp', warnings);
+
+      const finAccounts = this.list('finAccounts');
+      clear(rec.cust, 'invoiceAccount', v => finAccounts.includes(v), 'Cust Invoice Account', warnings);
+      clear(rec.vend, 'invoiceAccount', v => finAccounts.includes(v), 'Vend Invoice Account', warnings);
+    }
+
+    /** A site must belong to the company; a warehouse to the company (and site, when there is one). */
+    siteAndWarehouse(holder, companyCode, label, warnings) {
+      const allSitesWhs = this.list('sitesWarehouses');
+      const ofCompany = s => s.companyCode && s.companyCode.toUpperCase() === companyCode.toUpperCase();
+      let validSites = allSitesWhs.filter(ofCompany).map(s => s.siteId.toUpperCase());
+      if (holder && holder.siteId && !validSites.includes(holder.siteId.toUpperCase())) {
+        warnings.push(`Cleared invalid ${label} Site '${holder.siteId}'`);
+        holder.siteId = '';
+        holder.warehouseId = '';
+      } else if (holder && holder.warehouseId) {
+        let validWhs = allSitesWhs.filter(s => ofCompany(s) && (!holder.siteId || s.siteId.toUpperCase() === holder.siteId.toUpperCase())).map(s => s.warehouseId.toUpperCase());
+        if (!validWhs.includes(holder.warehouseId.toUpperCase())) {
+          warnings.push(`Cleared invalid ${label} Warehouse '${holder.warehouseId}'`);
+          holder.warehouseId = '';
+        }
+      }
+    }
+  }
+
+  /** "Import D365 DMF" button, preview modal and confirmation. */
+  class DmfImport {
+    static async handle(event) {
+      let files = event.target.files;
+      if (!files || files.length === 0) return;
+
+      SyncOverlay.show('Validating DMF against Master Data...');
+      await new Promise(resolve => setTimeout(resolve, 50));
+
+      try {
+        let finalPayload = await DmfFileParser.parse(files);
+        document.getElementById('dmfImportInput').value = "";
+        if (finalPayload.length === 0) {
+          SyncOverlay.hide();
+          Toast.error('No valid Customers V3 or Vendors V2 records found.');
+          return;
+        }
+        DmfImport.preview(finalPayload);
+      } catch (error) {
+        SyncOverlay.hide();
+        document.getElementById('dmfImportInput').value = "";
+        console.error("DMF Import Catch:", error);
+        Toast.error('Error parsing files: ' + error.message);
+      }
+    }
+
+    /** Classifies each record (Ready / Warning / Skipped) and opens the preview. */
+    static preview(records) {
+      let payloadArray = [];
+      let htmlRows = '';
+      let validCount = 0, skipCount = 0, warningCount = 0;
+      const sanitizer = new DmfRecordSanitizer(AppState.refData);
+
+      records.forEach(rec => {
+        let status = 'ready';
+        let warnings = [];
+        let id = rec.id;
+        const segments = IcCodeResolver.segments(id);
+
+        if (!AppState.isUat && (segments.parts.length < 3 || (!id.startsWith("ICT_") && !id.startsWith("ICC_")))) {
+          status = 'skipped';
+          warnings.push("Invalid IC Code structure");
+        }
+
+        let companyCode = rec.companyCode || IcCodeResolver.resolve(segments.midCode, true, null);
+        let vendorCompanyCode = rec.vendorCompanyCode || IcCodeResolver.resolve(segments.sufCode, false, null);
+        if (status !== 'skipped' && (!companyCode || !vendorCompanyCode)) {
+          status = 'skipped';
+          warnings.push("Shipping/Receiving company not recognized from IC Code");
+        }
+        rec.companyCode = companyCode;
+        rec.vendorCompanyCode = vendorCompanyCode;
+
+        // When only one of the two files was uploaded, the other side's name is derived.
+        if (status !== 'skipped') {
+          const names = IcCodeResolver.defaultNames(companyCode, vendorCompanyCode, IcCodeResolver.isChainOf4(companyCode, vendorCompanyCode));
+          if (!rec.custName) rec.custName = names.custName;
+          if (!rec.vendName) rec.vendName = names.vendName;
+        }
+
+        if (!AppState.isUat && status !== 'skipped') sanitizer.sanitize(rec, companyCode, vendorCompanyCode, warnings);
+
+        if (status === 'ready' && warnings.length > 0) status = 'warning';
+        if (status === 'ready') validCount++;
+        else if (status === 'warning') { validCount++; warningCount++; }
+        else skipCount++;
+
+        htmlRows += DmfImport.previewRow(status, id, companyCode, vendorCompanyCode, rec, warnings);
+        if (status !== 'skipped') payloadArray.push(rec);
+      });
+
+      window.pendingDmfPayload = payloadArray;
+      DmfImport.showSummary(validCount, warningCount, skipCount, htmlRows);
+    }
+
+    static previewRow(status, id, companyCode, vendorCompanyCode, rec, warnings) {
+      const badges = {
+        ready: '<span class="badge bg-success">Ready</span>',
+        warning: '<span class="badge bg-warning text-dark">Warning</span>',
+        skipped: '<span class="badge bg-danger">Skipped</span>'
+      };
+      return `<tr>
+          <td>${badges[status]}</td>
+          <td class="fw-bold text-primary">${id}</td>
+          <td>${companyCode || '<span class="text-danger">Missing</span>'}</td>
+          <td>${vendorCompanyCode || '<span class="text-danger">Missing</span>'}</td>
+          <td>${rec.deliveryMode || '-'}</td>
+          <td>${rec.siteId || '-'}</td>
+          <td class="small text-danger fw-bold">${warnings.join('<br>')}</td>
+        </tr>`;
+    }
+
+    static showSummary(validCount, warningCount, skipCount, htmlRows) {
+      let summaryText = `<i class="bi bi-info-circle-fill me-2"></i>Found ${validCount} valid records ready to import. `;
+      if (warningCount > 0) summaryText += `(${warningCount} have warnings/cleared fields). `;
+      if (skipCount > 0) summaryText += `${skipCount} records will be skipped.`;
+
+      let alertEl = document.getElementById('importSummaryAlert');
+      alertEl.innerHTML = summaryText;
+      alertEl.className = (skipCount > 0 || warningCount > 0) ? "alert alert-warning fw-bold shadow-sm border-0" : "alert alert-success fw-bold shadow-sm border-0";
+
+      document.getElementById('importPreviewTbody').innerHTML = htmlRows;
+
+      let confirmBtn = document.getElementById('btnConfirmImport');
+      confirmBtn.disabled = (validCount === 0);
+      confirmBtn.setAttribute('onclick', 'confirmDmfImport()');
+
+      SyncOverlay.hide('Syncing latest changes...');
+      Modals.importPreview.show();
+    }
+
+    static confirm() {
+      if (!window.pendingDmfPayload || window.pendingDmfPayload.length === 0) return;
+      Modals.importPreview.hide();
+      SyncOverlay.show('Importing records into PROD...');
+      ServerApi.call('importRichDmfRequests', [window.pendingDmfPayload, AppState.isUat], res => {
+        SyncOverlay.hide('Syncing latest changes...');
+        if (res.success) {
+          Toast.success(`Successfully imported ${res.count} DMF records into PROD!`);
+          PortalData.load(null, true);
+        } else {
+          Toast.error(res.message);
+        }
+      }, err => {
+        SyncOverlay.hide('Syncing latest changes...');
+        Toast.error("DMF Import failed: " + err.message);
+      });
+    }
+  }
+</script>

@@ -1,0 +1,550 @@
+<script>
+  /* =====================================================================
+     CLIENT 06 · EDIT MODAL
+     The relationship editor: loading a request into the form, reading the
+     form back, section completeness, the department sign-off panels,
+     saving and autosaving.
+     ===================================================================== */
+
+  /** Payload property → form field, in the order the server receives them. */
+  const EDIT_PAYLOAD_FIELDS = {
+    cust: [
+      { key: 'companyCode', id: 'editCustCompanyCode' }, { key: 'name', id: 'editCustName' },
+      { key: 'nameAlias', id: 'editCustNameAlias' }, { key: 'deliveryMode', id: 'editCustDeliveryMode' },
+      { key: 'deliveryTerms', id: 'editCustDeliveryTerms' }, { key: 'siteId', id: 'editCustSiteId' },
+      { key: 'warehouseId', id: 'editCustWarehouseId' }, { key: 'salesTaxGroup', id: 'editCustSalesTaxGroup' },
+      { key: 'taxId', id: 'editCustTaxId' }, { key: 'taxExempt', fixed: "No" },
+      { key: 'invoiceAccount', id: 'editCustInvoiceAccount' }, { key: 'currency', id: 'editCustCurrency' },
+      { key: 'terms', id: 'editCustTerms' }, { key: 'costCenter', id: 'editCustCostCenter' },
+      { key: 'customerGroupId', id: 'editCustCustomerGroupId' }, { key: 'partyType', id: 'editCustPartyType' },
+      { key: 'discountPriceGroupId', id: 'editCustDiscountPriceGroupId' }, { key: 'excludeCredit', id: 'editCustExcludeCredit', checkbox: true },
+      { key: 'finAccount', id: 'editCustFinAccount' }, { key: 'mgmtCountry', id: 'editCustMgmtCountry' },
+      { key: 'salesChannel', id: 'editCustSalesChannel' }, { key: 'sunTAFForecastChannelId', id: 'editCustSunTAFForecastChannelId' },
+      { key: 'sunTAFReleaseThreshold', id: 'editCustSunTAFReleaseThreshold' }, { key: 'sunTAFReleaseThreshMethod', id: 'editCustSunTAFReleaseThreshMethod' },
+      { key: 'languageId', id: 'editCustLanguageId' }, { key: 'addrName', id: 'editCustAddrName' },
+      { key: 'addrPurpose', id: 'editCustAddrPurpose' }, { key: 'addrCountry', id: 'editCustAddrCountry' },
+      { key: 'addrZip', id: 'editCustAddrZip' }, { key: 'addrStreet', id: 'editCustAddrStreet' },
+      { key: 'addrCity', id: 'editCustAddrCity' }, { key: 'addrState', id: 'editCustAddrState' },
+      { key: 'addrCounty', id: 'editCustAddrCounty' }, { key: 'addrDistrict', id: 'editCustAddrDistrict' }
+    ],
+    vend: [
+      { key: 'companyCode', id: 'editVendCompanyCode' }, { key: 'name', id: 'editVendName' },
+      { key: 'nameAlias', id: 'editVendNameAlias' }, { key: 'deliveryMode', id: 'editVendDeliveryMode' },
+      { key: 'deliveryTerms', id: 'editVendDeliveryTerms' }, { key: 'siteId', id: 'editVendSiteId' },
+      { key: 'warehouseId', id: 'editVendWarehouseId' }, { key: 'salesTaxGroup', id: 'editVendSalesTaxGroup' },
+      { key: 'taxId', id: 'editVendTaxId' }, { key: 'invoiceAccount', id: 'editVendInvoiceAccount' },
+      { key: 'currency', id: 'editVendCurrency' }, { key: 'terms', id: 'editVendTerms' },
+      { key: 'costCenter', id: 'editVendCostCenter' }, { key: 'group', id: 'editVendGroupId' },
+      { key: 'partyType', id: 'editVendPartyType' }, { key: 'priceVendorGroupId', id: 'editVendPriceVendorGroupId' },
+      { key: 'purchaseOrderPoolId', id: 'editVendPurchaseOrderPoolId' }, { key: 'vendorAccount', id: 'editVendAccount' },
+      { key: 'mgmtCountry', id: 'editVendMgmtCountry' }, { key: 'salesChannel', id: 'editVendSalesChannel' },
+      { key: 'languageId', id: 'editVendLanguageId' }, { key: 'addrName', id: 'editVendAddrName' },
+      { key: 'addrPurpose', id: 'editVendAddrPurpose' }, { key: 'addrCountry', id: 'editVendAddrCountry' },
+      { key: 'addrZip', id: 'editVendAddrZip' }, { key: 'addrStreet', id: 'editVendAddrStreet' },
+      { key: 'addrCity', id: 'editVendAddrCity' }, { key: 'addrState', id: 'editVendAddrState' },
+      { key: 'addrCounty', id: 'editVendAddrCounty' }, { key: 'addrDistrict', id: 'editVendAddrDistrict' }
+    ]
+  };
+
+  /**
+   * How a request is written into the form. The order matters: a company
+   * reloads its site / price / tax lists before those values are selected,
+   * and a site reloads its warehouses before the warehouse is selected.
+   */
+  const EDIT_FORM_LOAD_STEPS = (function() {
+    const select = (id, read) => ({ id: id, read: read, dropdown: true });
+    const text = (id, read) => ({ id: id, read: read });
+    const run = action => ({ run: action });
+    const address = (prefix, rec) => [
+      text(`edit${prefix}AddrName`, r => rec(r).addrName || ''),
+      text(`edit${prefix}AddrPurpose`, r => rec(r).addrPurpose || 'Business;Delivery;Invoice'),
+      text(`edit${prefix}AddrCountry`, r => rec(r).addrCountry || ''),
+      text(`edit${prefix}AddrZip`, r => rec(r).addrZip || ''),
+      text(`edit${prefix}AddrStreet`, r => rec(r).addrStreet || ''),
+      text(`edit${prefix}AddrCity`, r => rec(r).addrCity || ''),
+      text(`edit${prefix}AddrState`, r => rec(r).addrState || ''),
+      text(`edit${prefix}AddrCounty`, r => rec(r).addrCounty || ''),
+      text(`edit${prefix}AddrDistrict`, r => rec(r).addrDistrict || '')
+    ];
+    const cust = r => r;
+    const vend = r => r.vendorData || {};
+
+    return [
+      select('editCustCompanyCode', r => r.companyCode || ''),
+      run(() => ReferenceData.onCompanyChange('cust')),
+      select('editCustDiscountPriceGroupId', r => r.discountPriceGroupId || ''),
+      select('editCustSiteId', r => r.siteId || ''),
+      run(() => ReferenceData.onSiteChange('cust')),
+      select('editCustWarehouseId', r => r.warehouseId || ''),
+      text('editCustName', r => r.name || ''),
+      text('editCustNameAlias', r => r.nameAlias || ''),
+      select('editCustDeliveryMode', r => r.deliveryMode || ''),
+      select('editCustDeliveryTerms', r => r.deliveryTerms || ''),
+      select('editCustSalesTaxGroup', r => r.salesTaxGroup || ''),
+      text('editCustTaxId', r => r.taxId || ''),
+      select('editCustFinAccount', r => r.finAccount || ''),
+      select('editCustInvoiceAccount', r => r.invoiceAccount || ''),
+      select('editCustCurrency', r => r.currency || ''),
+      select('editCustTerms', r => r.terms || '90'),
+      select('editCustCostCenter', r => r.costCenter || ''),
+      run(() => ReferenceData.onCostCenterChange('cust')),
+      text('editCustCustomerGroupId', r => r.customerGroupId || ''),
+      text('editCustLanguageId', r => r.languageId || ''),
+      text('editCustPartyType', r => r.partyType || 'Organization'),
+      select('editCustSunTAFForecastChannelId', r => r.sunTAFForecastChannelId || ''),
+      text('editCustSunTAFReleaseThreshold', r => r.sunTAFReleaseThreshold || ''),
+      select('editCustSunTAFReleaseThreshMethod', r => EditForm.thresholdMethod(r.sunTAFReleaseThreshMethod)),
+      run(r => { document.getElementById('editCustExcludeCredit').checked = r.excludeCredit; })
+    ].concat(address('Cust', cust)).concat([
+      select('editVendCompanyCode', r => vend(r).companyCode || ''),
+      run(() => ReferenceData.onCompanyChange('vend')),
+      select('editVendSiteId', r => vend(r).siteId || ''),
+      run(() => ReferenceData.onSiteChange('vend')),
+      select('editVendWarehouseId', r => vend(r).warehouseId || ''),
+      text('editVendName', r => vend(r).name || ''),
+      text('editVendNameAlias', r => vend(r).nameAlias || ''),
+      text('editVendGroupId', r => vend(r).group || ''),
+      select('editVendDeliveryMode', r => vend(r).deliveryMode || ''),
+      select('editVendDeliveryTerms', r => vend(r).deliveryTerms || ''),
+      text('editVendLanguageId', r => vend(r).languageId || ''),
+      text('editVendPartyType', r => vend(r).partyType || 'Organization'),
+      select('editVendPriceVendorGroupId', r => vend(r).discountPriceGroupId || ''),
+      text('editVendPurchaseOrderPoolId', r => vend(r).purchaseOrderPoolId || ''),
+      select('editVendCurrency', r => vend(r).currency || ''),
+      select('editVendTerms', r => vend(r).terms || '90'),
+      select('editVendSalesTaxGroup', r => vend(r).salesTaxGroup || ''),
+      text('editVendTaxId', r => vend(r).taxId || ''),
+      select('editVendInvoiceAccount', r => vend(r).invoiceAccount || ''),
+      select('editVendAccount', r => vend(r).vendorAccount || ''),
+      select('editVendCostCenter', r => vend(r).costCenter || ''),
+      run(() => ReferenceData.onCostCenterChange('vend'))
+    ]).concat(address('Vend', vend));
+  })();
+
+  /**
+   * Client-side completeness of the eight sections (a ticked "mark complete"
+   * override counts as complete). Order = order of the completion state.
+   */
+  const CLIENT_SECTION_RULES = [
+    { key: 'cReq', override: 'overrideCustReqComplete', fields: ['editCustName', 'editCustLanguageId', 'editCustAddrCountry', 'editCustAddrStreet', 'editCustAddrCity'] },
+    { key: 'vReq', override: 'overrideVendReqComplete', fields: ['editVendName', 'editVendLanguageId', 'editVendAddrCountry', 'editVendAddrStreet', 'editVendAddrCity'] },
+    { key: 'cSc', override: 'overrideCustScComplete', fields: ['editCustCompanyCode', 'editCustDeliveryMode', 'editCustDeliveryTerms', 'editCustSiteId', 'editCustWarehouseId', 'editCustSunTAFReleaseThreshold', 'editCustSunTAFReleaseThreshMethod'] },
+    { key: 'vSc', override: 'overrideVendScComplete', fields: ['editVendCompanyCode', 'editVendDeliveryMode', 'editVendDeliveryTerms', 'editVendSiteId', 'editVendWarehouseId'] },
+    { key: 'cTax', override: 'overrideCustTaxComplete', fields: ['editCustSalesTaxGroup'] },
+    { key: 'vTax', alwaysComplete: true }, // the vendor tax section has no required field
+    { key: 'cFin', override: 'overrideCustFinComplete', fields: ['editCustFinAccount', 'editCustInvoiceAccount', 'editCustTerms', 'editCustCurrency', 'editCustCostCenter', 'editCustCustomerGroupId', 'editCustPartyType', 'editCustDiscountPriceGroupId'] },
+    { key: 'vFin', override: 'overrideVendFinComplete', fields: ['editVendInvoiceAccount', 'editVendCostCenter', 'editVendCurrency', 'editVendTerms', 'editVendAccount', 'editVendGroupId', 'editVendPartyType', 'editVendPriceVendorGroupId', 'editVendPurchaseOrderPoolId'] }
+  ];
+
+  /** The eight sign-off panels, in the order they are refreshed. */
+  const DEPARTMENT_SECTIONS = [
+    { entity: 'cust', dept: 'requestor', prefix: 'CustReq', completion: 'cReq', validatedBy: 'req_validated_by' },
+    { entity: 'vend', dept: 'requestor', prefix: 'VendReq', completion: 'vReq', validatedBy: 'req_validated_by' },
+    { entity: 'cust', dept: 'supply-chain', prefix: 'CustSc', completion: 'cSc', validatedBy: 'sc_validated_by' },
+    { entity: 'cust', dept: 'tax', prefix: 'CustTax', completion: 'cTax', validatedBy: 'tax_validated_by' },
+    { entity: 'cust', dept: 'finance', prefix: 'CustFin', completion: 'cFin', validatedBy: 'fin_validated_by' },
+    { entity: 'vend', dept: 'supply-chain', prefix: 'VendSc', completion: 'vSc', validatedBy: 'sc_validated_by' },
+    { entity: 'vend', dept: 'tax', prefix: 'VendTax', completion: 'vTax', validatedBy: 'tax_validated_by' },
+    { entity: 'vend', dept: 'finance', prefix: 'VendFin', completion: 'vFin', validatedBy: 'fin_validated_by' }
+  ];
+
+  /** Reads and writes the edit form. */
+  class EditForm {
+    /** The save payload expected by saveStageData / saveAndTriggerValidation. */
+    static payload() {
+      const read = fields => {
+        const out = {};
+        fields.forEach(f => {
+          out[f.key] = f.fixed !== undefined ? f.fixed : (f.checkbox ? Dom.checked(f.id) : Dom.value(f.id));
+        });
+        return out;
+      };
+      return {
+        originalId: document.getElementById('editId').value,
+        originalCompanyCode: document.getElementById('editOriginalCompanyCode').value,
+        originalVendorCompanyCode: document.getElementById('editOriginalVendorCompanyCode').value,
+        cust: read(EDIT_PAYLOAD_FIELDS.cust),
+        vend: read(EDIT_PAYLOAD_FIELDS.vend),
+        role: document.getElementById('modalRoleFilter').value,
+        isUat: AppState.isUat
+      };
+    }
+
+    /** Writes a request (and its vendor side) into the form. */
+    static load(rec) {
+      EDIT_FORM_LOAD_STEPS.forEach(step => {
+        if (step.run) step.run(rec);
+        else if (step.dropdown) Dom.setDropdownValue(step.id, step.read(rec));
+        else Dom.setValue(step.id, step.read(rec));
+      });
+    }
+
+    /** D365 uses "Qty"; the form shows "Quantity". */
+    static thresholdMethod(value) {
+      let threshMethod = (value || '').trim();
+      if (threshMethod.toUpperCase() === 'QTY' || threshMethod.toUpperCase() === 'QUANTITY') threshMethod = 'Quantity';
+      return threshMethod;
+    }
+
+    /** Requestor fields still missing before the request can go to the validators. */
+    static missingFields() {
+      const required = [
+        ['editCustName', 'Customer Name'], ['editCustAddrCountry', 'Customer Country'],
+        ['editCustAddrStreet', 'Customer Street'], ['editCustAddrCity', 'Customer City'],
+        ['editVendName', 'Vendor Name'], ['editVendAddrCountry', 'Vendor Country'],
+        ['editVendAddrStreet', 'Vendor Street'], ['editVendAddrCity', 'Vendor City']
+      ];
+      return required.filter(pair => !Dom.hasValue(pair[0])).map(pair => pair[1]);
+    }
+
+    /** {cReq: bool, vReq: bool, ...} from the form and the override check boxes. */
+    static completionState() {
+      const state = {};
+      CLIENT_SECTION_RULES.forEach(rule => {
+        state[rule.key] = rule.alwaysComplete ? true : (Dom.checked(rule.override) || rule.fields.every(id => Dom.hasValue(id)));
+      });
+      return state;
+    }
+  }
+
+  /** "Assigned: name" labels of the department headers. */
+  class AssigneeLabels {
+    static set(prefix, email) {
+      let deptLbl = document.getElementById(`labelDept${prefix}Assignee`);
+      if (!deptLbl) return;
+      if (email) {
+        deptLbl.innerText = `Assigned: ${email.split('@')[0]}`;
+        deptLbl.classList.add('assigned');
+      } else {
+        deptLbl.innerText = 'Not Assigned';
+        deptLbl.classList.remove('assigned');
+      }
+    }
+  }
+
+  /** Shared reaction to an optimistic-lock conflict: close, tell the user, reload. */
+  class Conflicts {
+    static refresh(...modalsToHide) {
+      modalsToHide.forEach(modal => modal.hide());
+      Toast.error("Conflict: Another user modified this entry. Refreshing...");
+      PortalData.load(null, true);
+    }
+  }
+
+  class EditModal {
+    static open(companyCode, id) {
+      try {
+        AppState.currentRecord = AppState.requests.find(req => req.id == id && req.companyCode == companyCode);
+        const rec = AppState.currentRecord;
+        if (!rec) return;
+        let vRec = rec.vendorData || {};
+        AppState.lastCompletionState = null;
+        AppState.isProcessingAction = false;
+        AppState.isSavingBackground = false;
+        AppState.pendingSave = false;
+
+        Dom.setValue('editId', rec.id);
+        Dom.setValue('editOriginalCompanyCode', rec.companyCode);
+        Dom.setValue('editOriginalVendorCompanyCode', vRec.companyCode);
+
+        let titleEl = document.getElementById('editModalTitle');
+        if (titleEl) titleEl.innerText = `${AppState.isUat ? '[UAT] ' : ''}Edit Relationship: [${rec.companyCode}] <-> [${vRec.companyCode || 'N/A'}] (IC Code: ${rec.id})`;
+
+        ['CustReq', 'CustSc', 'CustTax', 'CustFin', 'VendReq', 'VendSc', 'VendTax', 'VendFin'].forEach(p => {
+          let el = document.getElementById(`override${p}Complete`);
+          if (el) el.checked = false;
+        });
+
+        EditForm.load(rec);
+
+        ['Req', 'Sc', 'Tax', 'Fin'].forEach(pref => AssigneeLabels.set(pref, rec[`${pref.toLowerCase()}_assignee`]));
+
+        document.getElementById('modalRoleFilter').value = AppState.activeRole;
+        EditModal.refresh();
+        EditModal.applyRoleCollapsing();
+        Modals.edit.show();
+      } catch (e) {
+        console.error(e);
+        alert("Error opening modal window: " + e.message);
+      }
+    }
+
+    static onRoleChange() {
+      EditModal.refresh();
+      EditModal.applyRoleCollapsing();
+    }
+
+    static badgeClassForStage(stage) {
+      if (stage === 'Activated in D365') return 'bg-info text-dark';
+      if (stage === 'Fully Validated' || stage === 'Validated') return 'bg-success';
+      if (stage === 'Pending Activation in D365') return 'bg-dark text-white';
+      if (stage === 'Pending Validation') return 'bg-danger';
+      if (stage === 'In Progress') return 'bg-warning text-dark';
+      if (stage === 'Open') return 'bg-secondary';
+      return 'bg-light text-dark';
+    }
+
+    /** A department role opens with only its own section expanded. */
+    static applyRoleCollapsing() {
+      const role = document.getElementById('modalRoleFilter').value;
+      const roleMap = { 'supply-chain': 'Sc', 'tax': 'Tax', 'finance': 'Fin' };
+      ['Req', 'Sc', 'Tax', 'Fin'].forEach(sec => {
+        let el = document.getElementById('collapse' + sec + 'Row');
+        if (!el) return;
+        let headerEl = el.previousElementSibling;
+        const expanded = !roleMap[role] || roleMap[role] === sec;
+        if (expanded) {
+          el.classList.add('show');
+          if (headerEl) headerEl.classList.remove('collapsed');
+        } else {
+          el.classList.remove('show');
+          if (headerEl) headerEl.classList.add('collapsed');
+        }
+      });
+    }
+
+    /** Re-evaluates the whole modal: badges, locks, sign-off panels, buttons and autosave-on-completion. */
+    static refresh() {
+      try {
+        const rec = AppState.currentRecord;
+        if (!rec) return;
+        if (AppState.isProcessingAction) return;
+        const userRole = document.getElementById('modalRoleFilter').value;
+        const isFullyValidated = Stages.isLocked(rec.stage);
+
+        let deleteBtnContainer = document.getElementById('deleteBtnContainer');
+        if (deleteBtnContainer) {
+          deleteBtnContainer.style.display = (Stages.isDraft(rec.stage) && Roles.canManage(userRole)) ? 'block' : 'none';
+        }
+
+        const overallBadge = document.getElementById('overallStatusBadge');
+        if (overallBadge) {
+          overallBadge.textContent = rec.stage;
+          overallBadge.className = `badge ${EditModal.badgeClassForStage(rec.stage)}`;
+        }
+
+        const reqFieldsCust = document.getElementById('fieldsCustReq');
+        const reqFieldsVend = document.getElementById('fieldsVendReq');
+        if (reqFieldsCust && reqFieldsVend) {
+          if (Stages.isDraft(rec.stage)) {
+            reqFieldsCust.classList.remove('locked-fields');
+            reqFieldsVend.classList.remove('locked-fields');
+          } else {
+            reqFieldsCust.classList.add('locked-fields');
+            reqFieldsVend.classList.add('locked-fields');
+          }
+        }
+
+        const completion = EditForm.completionState();
+        let vendRecord = rec.vendorData || {};
+        const checkAssigned = (val) => val && String(val).trim().length > 0;
+        let hasAssignees = checkAssigned(rec.sc_assignee) || checkAssigned(rec.tax_assignee) || checkAssigned(rec.fin_assignee) || checkAssigned(vendRecord.sc_assignee) || checkAssigned(vendRecord.tax_assignee) || checkAssigned(vendRecord.fin_assignee);
+        let reqCustDone = !!rec.req_validated_by;
+        let reqVendDone = !!(rec.vendorData && rec.vendorData.req_validated_by);
+
+        let submitBtn = document.getElementById('btnSubmitForValidation');
+        if (submitBtn) {
+          let allCompleted = CLIENT_SECTION_RULES.every(rule => completion[rule.key]);
+          submitBtn.style.display = Roles.canManage(userRole) && !hasAssignees && !isFullyValidated && allCompleted && reqCustDone && reqVendDone ? 'inline-block' : 'none';
+        }
+
+        DEPARTMENT_SECTIONS.forEach(s => {
+          const sideRecord = s.entity === 'cust' ? rec : vendRecord;
+          EditModal.renderSection(s.entity, s.dept, s.prefix, s.prefix, sideRecord[s.validatedBy], userRole, isFullyValidated, completion[s.completion]);
+        });
+
+        let saveBtn = document.getElementById('btnSaveChanges');
+        if (saveBtn) saveBtn.style.display = isFullyValidated ? 'none' : 'inline-block';
+
+        EditModal.autosaveWhenSectionCompletes(completion, isFullyValidated);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    /** A section that just became complete is saved right away. */
+    static autosaveWhenSectionCompletes(currentCompletionState, isFullyValidated) {
+      let justCompleted = false;
+      const last = AppState.lastCompletionState;
+      if (last) {
+        for (let k in currentCompletionState) {
+          if (currentCompletionState[k] && !last[k]) {
+            justCompleted = true;
+            break;
+          }
+        }
+      }
+      AppState.lastCompletionState = currentCompletionState;
+      if (justCompleted && !isFullyValidated) {
+        setTimeout(() => { AutoSave.run(); }, 100);
+      }
+    }
+
+    /** One sign-off panel: lock state, status badge, buttons and the "mark complete" toggle. */
+    static renderSection(entity, dept, prefix, cardId, validatedBy, userRole, isFullyValidated, isCompleted) {
+      const rec = AppState.currentRecord;
+      const fieldsContainer = document.getElementById(`fields${cardId}`);
+      const validationContainer = document.getElementById(`${prefix}ValidationContainer`);
+      if (!fieldsContainer || !validationContainer) return;
+
+      const isDeptValidated = validatedBy && String(validatedBy).trim() !== '';
+      const canEditRole = userRole === 'all' || userRole === dept || (userRole === 'requestor' && Stages.isDraft(rec.stage));
+
+      if (isDeptValidated || isFullyValidated || !canEditRole) {
+        fieldsContainer.classList.add('locked-fields');
+      } else {
+        fieldsContainer.classList.remove('locked-fields');
+      }
+
+      const validateButton = `<button class="btn btn-sm btn-success fw-bold ms-2" onmousedown="handleValidation('${entity}','${dept}', true, this)"><i class="bi bi-check2-circle me-1"></i>Mark as Validated</button>`;
+      let html = '';
+      let summaryHtml = '';
+      if (isFullyValidated) {
+        html = `<span class="badge bg-success py-2 px-3"><i class="bi bi-lock-fill me-1"></i>Validated</span>`;
+        summaryHtml = `<span class="badge bg-success"><i class="bi bi-lock-fill me-1"></i>Validated</span>`;
+      } else if (isDeptValidated) {
+        const displayEmail = String(validatedBy).split('@')[0];
+        html = `<span class="badge bg-success py-2 px-3"><i class="bi bi-check-circle-fill me-1"></i>Validated by ${displayEmail}</span>`;
+        summaryHtml = `<span class="badge bg-success"><i class="bi bi-check-circle-fill me-1"></i>Validated</span>`;
+        const canUndo = userRole === 'all' || userRole === dept;
+        if (canUndo) {
+          html += `<button class="btn btn-sm btn-outline-danger fw-bold ms-2" onmousedown="handleValidation('${entity}','${dept}', false, this)">Undo Validation</button>`;
+        }
+      } else if (isCompleted) {
+        html = `<span class="badge bg-primary py-2 px-3"><i class="bi bi-check-all me-1"></i>Completed</span>`;
+        summaryHtml = `<span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Pending Val</span>`;
+        if ((userRole === 'all' || userRole === dept) && dept !== 'requestor' && rec.stage === 'Pending Validation') {
+          html += validateButton;
+        } else if (dept === 'requestor' && Roles.canManage(userRole) && (Stages.isDraft(rec.stage) || rec.stage === 'Pending Validation')) {
+          html += validateButton;
+        } else if (userRole === 'requestor' && dept !== 'requestor') {
+          html += `<span class="badge bg-secondary py-2 px-3 ms-2">Awaiting Validation</span>`;
+        }
+      } else {
+        html = `<span class="badge bg-secondary py-2 px-3"><i class="bi bi-pencil me-1"></i>Incomplete Setup</span>`;
+        summaryHtml = `<span class="badge bg-secondary"><i class="bi bi-pencil me-1"></i>Incomplete</span>`;
+      }
+
+      validationContainer.innerHTML = html;
+      let summarySpan = document.getElementById(`summary${prefix}`);
+      if (summarySpan) summarySpan.innerHTML = summaryHtml;
+
+      const toggleEl = document.getElementById(`override${prefix}Complete`);
+      if (toggleEl) {
+        const toggleContainer = toggleEl.closest('.form-check');
+        if (toggleContainer) {
+          const hidden = isFullyValidated || isDeptValidated || (isCompleted && !toggleEl.checked) || !canEditRole;
+          toggleContainer.style.display = hidden ? 'none' : 'block';
+        }
+      }
+    }
+  }
+
+  /** "Save & Close". */
+  class RecordSaver {
+    static save(btnElement) {
+      if (AppState.isProcessingAction) return;
+      AppState.isProcessingAction = true;
+      const button = new BusyButton(btnElement, Html.spinner('Saving...'));
+      ServerApi.call('saveStageData', [EditForm.payload()], res => {
+        AppState.isProcessingAction = false;
+        button.restore();
+        if (res.success) {
+          Toast.success('Record saved successfully.');
+          Modals.edit.hide();
+          PortalData.load(null, true);
+        } else if (res.isConflict) {
+          Conflicts.refresh(Modals.edit);
+        } else {
+          Toast.error('Error: ' + res.message);
+        }
+      }, err => {
+        AppState.isProcessingAction = false;
+        button.restore();
+        Toast.error('Server error saving record: ' + err.message);
+      });
+    }
+  }
+
+  /** Background saves while the user edits (debounced; one at a time; queued while busy). */
+  class AutoSave {
+    static schedule(delayMs = 1500) {
+      clearTimeout(AppState.autoSaveTimer);
+      AppState.autoSaveTimer = setTimeout(() => {
+        if (document.getElementById('editModal').classList.contains('show')) {
+          AutoSave.run();
+        }
+      }, delayMs);
+    }
+
+    static run() {
+      if (AppState.isProcessingAction) return;
+      if (AppState.isFetchingData) { AppState.pendingSave = true; return; }
+      if (AppState.isSavingBackground) { AppState.pendingSave = true; return; }
+      AppState.isSavingBackground = true;
+      let payload = EditForm.payload();
+      let indicator = document.getElementById('autosaveIndicator');
+      if (indicator) {
+        indicator.innerHTML = Html.spinner('Saving...');
+        indicator.className = 'text-muted small fw-bold me-3';
+        indicator.style.opacity = '1';
+      }
+      ServerApi.call('saveStageData', [payload], (res) => {
+        AppState.isSavingBackground = false;
+        const rec = AppState.currentRecord;
+        if (res && res.success) {
+          rec.lastUpdateDate = res.newLastUpdateDate;
+          if (res.updatedCustCompanyCode) {
+            document.getElementById('editOriginalCompanyCode').value = res.updatedCustCompanyCode;
+            if (rec) rec.companyCode = res.updatedCustCompanyCode;
+            UatFreeTextForm.syncCompanyInput('editCustCompanyCode', res.updatedCustCompanyCode);
+          }
+          if (res.updatedVendCompanyCode) {
+            document.getElementById('editOriginalVendorCompanyCode').value = res.updatedVendCompanyCode;
+            if (rec && rec.vendorData) rec.vendorData.companyCode = res.updatedVendCompanyCode;
+            UatFreeTextForm.syncCompanyInput('editVendCompanyCode', res.updatedVendCompanyCode);
+          }
+          if (indicator) {
+            indicator.innerHTML = '<i class="bi bi-cloud-check me-1"></i>Saved';
+            indicator.className = 'text-success small fw-bold me-3';
+            setTimeout(() => { if (!AppState.isSavingBackground) indicator.style.opacity = '0'; }, 2000);
+          }
+        } else if (res && res.isConflict) {
+          Conflicts.refresh(Modals.edit);
+          return;
+        }
+        if (AppState.pendingSave) {
+          AppState.pendingSave = false;
+          AutoSave.run();
+        }
+      }, err => {
+        AppState.isSavingBackground = false;
+        if (indicator) {
+          indicator.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i>Save Failed';
+          indicator.className = 'text-danger small fw-bold me-3';
+        }
+        console.error("Autosave failed:", err);
+      });
+    }
+
+    /** Autosave on leaving or changing a field (not for validated records); reload when the modal closes. */
+    static bind() {
+      const modal = document.getElementById('editModal');
+      const isFormField = target => target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA');
+      const isEditable = () => AppState.currentRecord && !Stages.isLocked(AppState.currentRecord.stage);
+
+      modal.addEventListener('focusout', function(e) {
+        if (isEditable() && isFormField(e.target)) {
+          if (e.relatedTarget && e.relatedTarget.tagName === 'BUTTON') return;
+          AutoSave.schedule(300);
+        }
+      });
+      modal.addEventListener('change', function(e) {
+        if (isEditable() && isFormField(e.target)) AutoSave.schedule(300);
+      });
+      modal.addEventListener('hidden.bs.modal', function() {
+        PortalData.load(null, true);
+      });
+    }
+  }
+</script>

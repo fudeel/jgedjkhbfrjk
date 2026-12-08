@@ -1,0 +1,100 @@
+<script>
+  /* =====================================================================
+     CLIENT 08 · DMF EXPORT
+     Asks the server for the workbook definitions and downloads them as
+     .xlsx files inside one ZIP (SheetJS + JSZip).
+     ===================================================================== */
+
+  class DmfExport {
+    /** "Export Selected" of an exportable stage table (also opens the consolidated Jira helper). */
+    static exportSelected(btnElement, domSuffix) {
+      const selectedList = ValidatedSelection.selected(domSuffix);
+      if (selectedList.length === 0) {
+        Toast.error('Please select at least one record to export.');
+        return;
+      }
+      if (AppState.isProcessingAction) return;
+      AppState.isProcessingAction = true;
+      const button = new BusyButton(btnElement, Html.spinner('Merging ' + selectedList.length + ' Records...'));
+      ServerApi.call('generateSelectedDmfCsv', [selectedList, AppState.isUat], res => {
+        AppState.isProcessingAction = false;
+        button.restore();
+        if (!res || res.length === 0) {
+          Toast.error('No exportable files could be generated for the selected records.');
+          return;
+        }
+        ZipDownload.build(res, DmfExport.fileName(`Consolidated_${selectedList.length}_Records`), btnElement, button.originalHtml);
+        JiraTicket.openConsolidated(selectedList);
+      }, err => {
+        AppState.isProcessingAction = false;
+        button.restore();
+        Toast.error('Server Error exporting selected: ' + err.message);
+      });
+    }
+
+    /** Download button of one dashboard row. */
+    static exportSingle(companyCode, id, btnElement) {
+      if (AppState.isProcessingAction) return;
+      AppState.isProcessingAction = true;
+      const button = new BusyButton(btnElement, '<span class="spinner-border spinner-border-sm"></span>');
+      ServerApi.call('generateSingleDmfCsv', [companyCode, id, AppState.isUat], res => {
+        AppState.isProcessingAction = false;
+        button.restore();
+        if (!res || res.length === 0) {
+          Toast.error('No exportable files found.');
+          return;
+        }
+        ZipDownload.build(res, DmfExport.fileName(`${companyCode}_${id}`), btnElement, button.originalHtml);
+      }, err => {
+        AppState.isProcessingAction = false;
+        button.restore();
+        Toast.error('Server Error exporting: ' + err.message);
+      });
+    }
+
+    /** D365_IC_DMF_[UAT_]<label>_<yyyy-mm-dd>.zip */
+    static fileName(label) {
+      return `D365_IC_DMF_${AppState.isUat ? 'UAT_' : ''}${label}_${new Date().toISOString().slice(0, 10)}.zip`;
+    }
+  }
+
+  /** Turns [{name, sheets: [{name, data}]}] into a downloaded ZIP of .xlsx workbooks. */
+  class ZipDownload {
+    static build(filesData, zipFilename, btnElement, originalHtml) {
+      let zip = new JSZip();
+      try {
+        filesData.forEach(function(f) {
+          let wb = XLSX.utils.book_new();
+          f.sheets.forEach(function(s) {
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s.data), s.name);
+          });
+          zip.file(f.name, XLSX.write(wb, { bookType: 'xlsx', type: 'array' }));
+        });
+
+        zip.generateAsync({ type: "blob" }).then(function(content) {
+          ZipDownload.save(content, zipFilename);
+          Toast.success('Export successful!');
+        });
+      } catch (err) {
+        Toast.error('Error building ZIP file: ' + err.message);
+        if (btnElement) {
+          btnElement.disabled = false;
+          btnElement.innerHTML = originalHtml;
+        }
+      }
+    }
+
+    static save(content, fileName) {
+      let a = document.createElement("a");
+      let url = URL.createObjectURL(content);
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function() {
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+      }, 0);
+    }
+  }
+</script>

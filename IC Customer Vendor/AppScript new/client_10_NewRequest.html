@@ -1,0 +1,229 @@
+<script>
+  /* =====================================================================
+     CLIENT 10 · NEW IC RELATIONSHIP
+     The "New IC Relationship" modal: IC-code checks (PROD: derived from
+     master data; UAT: free-text companies) and draft creation.
+     ===================================================================== */
+
+  const CHAIN_BADGES = {
+    chainOf4: '<span class="badge bg-primary">Chain of 4 (ONCH Middleman)</span>',
+    chainOf2: '<span class="badge bg-secondary">Chain of 2 (Standard Direct)</span>'
+  };
+
+  class NewRequestModal {
+    static open() {
+      document.getElementById('newCustomerForm').reset();
+      UatNewRequestForm.reset();
+      document.getElementById('codeFeedback').innerText = '';
+      ['derivedCustCompany', 'derivedVendCompany', 'derivedConfigType'].forEach(id => { document.getElementById(id).innerText = '--'; });
+      document.getElementById('btnSubmitNew').disabled = true;
+      AppState.derivedNewCustomerData = {};
+      Modals.newRequest.show();
+    }
+
+    static resetCodeFeedback() {
+      const fb = document.getElementById('codeFeedback');
+      if (fb) fb.innerHTML = '';
+    }
+
+    /** PROD: derive both legal entities from the IC code and check that the pair does not exist yet. */
+    static verifyIcCode() {
+      if (AppState.isUat) {
+        UatNewRequestForm.prefillCompaniesFromCode();
+        UatNewRequestForm.scheduleCheck();
+        return;
+      }
+
+      const codeInput = document.getElementById('newId');
+      const code = codeInput ? codeInput.value.trim().toUpperCase() : '';
+      const feedback = document.getElementById('codeFeedback');
+      const submitBtn = document.getElementById('btnSubmitNew');
+      const custLabel = document.getElementById('derivedCustCompany');
+      const vendLabel = document.getElementById('derivedVendCompany');
+      const cfgType = document.getElementById('derivedConfigType');
+
+      AppState.derivedNewCustomerData = {};
+      submitBtn.disabled = true;
+
+      if (!code) {
+        custLabel.innerText = '--';
+        vendLabel.innerText = '--';
+        cfgType.innerText = '--';
+        feedback.innerHTML = '';
+        return;
+      }
+
+      const segments = IcCodeResolver.segments(code);
+      if (segments.parts.length < 3 || (!code.startsWith('ICT_') && !code.startsWith('ICC_'))) {
+        feedback.innerHTML = '<span class="text-danger fw-bold"><i class="bi bi-x-circle-fill me-1"></i>Invalid IC Code. Must start with ICT_ or ICC_ followed by shipping and receiving acronyms (e.g., ICT_ATL_MEX).</span>';
+        return;
+      }
+
+      const midCode = segments.midCode;
+      const sufCode = segments.sufCode;
+      const custCo = IcCodeResolver.resolve(midCode, true);
+      const vendCo = IcCodeResolver.resolve(sufCode, false);
+      if (!custCo || !vendCo) {
+        feedback.innerHTML = `<span class="text-danger fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>Could not identify Legal Entities for [${midCode}] or [${sufCode}]. Verify Sites/Warehouses setup in Master Data.</span>`;
+        return;
+      }
+
+      const isChainOf4 = IcCodeResolver.isChainOf4(custCo, vendCo);
+      custLabel.innerText = `${custCo} - ${ReferenceData.companyName(custCo) || custCo}`;
+      vendLabel.innerText = `${vendCo} - ${ReferenceData.companyName(vendCo) || vendCo}`;
+      cfgType.innerHTML = isChainOf4 ? CHAIN_BADGES.chainOf4 : CHAIN_BADGES.chainOf2;
+      feedback.innerHTML = '<span class="text-muted"><span class="spinner-border spinner-border-sm me-1"></span>Checking PROD master data & active requests...</span>';
+
+      ServerApi.call('checkCustomerExists', [custCo, code, false], res => {
+        if (res.exists) {
+          feedback.innerHTML = `<span class="text-danger fw-bold"><i class="bi bi-x-circle-fill me-1"></i>Combination [${custCo} + ${code}] already exists (${res.source}).</span>`;
+          submitBtn.disabled = true;
+        } else {
+          feedback.innerHTML = `<span class="text-success fw-bold"><i class="bi bi-check-circle-fill me-1"></i>Valid setup configuration ready to create.</span>`;
+          const names = IcCodeResolver.defaultNames(custCo, vendCo, isChainOf4);
+          AppState.derivedNewCustomerData = {
+            companyCode: custCo,
+            vendorCompanyCode: vendCo,
+            id: code,
+            custName: names.custName,
+            vendName: names.vendName,
+            isUat: false
+          };
+          submitBtn.disabled = false;
+        }
+      }, err => {
+        feedback.innerHTML = `<span class="text-danger">Error checking customer: ${err.message}</span>`;
+      });
+    }
+
+    /** "Create Draft". */
+    static submit(btnElement) {
+      const draft = AppState.derivedNewCustomerData;
+      if (!draft || !draft.id) return;
+      if (AppState.isProcessingAction) return;
+      AppState.isProcessingAction = true;
+      const button = new BusyButton(btnElement, Html.spinner('Creating Draft...'));
+      draft.isUat = AppState.isUat;
+
+      ServerApi.call('createRequest', [draft], res => {
+        AppState.isProcessingAction = false;
+        button.restore();
+        if (res.success) {
+          Modals.newRequest.hide();
+          Toast.success(`Draft created for ${AppState.derivedNewCustomerData.id} (${AppState.isUat ? 'UAT' : 'PROD'})!`);
+          PortalData.load(null, true);
+        } else {
+          Toast.error('Error: ' + res.message);
+        }
+      }, err => {
+        AppState.isProcessingAction = false;
+        button.restore();
+        Toast.error('Server error creating draft: ' + err.message);
+      });
+    }
+  }
+
+  /** UAT: the user types both companies (pre-filled from the IC code) and only UAT requests are checked. */
+  class UatNewRequestForm {
+    static reset() {
+      clearTimeout(AppState.uatCheckTimer);
+      AppState.uatCheckSeq++;
+      ['newUatCustCompany', 'newUatVendCompany'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) { el.value = ''; el.dataset.auto = ''; }
+      });
+    }
+
+    /** A company typed by hand is no longer overwritten from the IC code. */
+    static onCompanyInput(inputEl) {
+      inputEl.dataset.auto = '';
+      UatNewRequestForm.scheduleCheck();
+    }
+
+    static prefillCompaniesFromCode() {
+      const segments = IcCodeResolver.segments(document.getElementById('newId').value.trim().toUpperCase());
+      let guessCust = '', guessVend = '';
+      if (segments.parts.length >= 3) {
+        guessCust = IcCodeResolver.resolve(segments.parts[1], true);
+        guessVend = IcCodeResolver.resolve(segments.parts.slice(2).join('_'), false);
+      }
+      [['newUatCustCompany', guessCust], ['newUatVendCompany', guessVend]].forEach(pair => {
+        const el = document.getElementById(pair[0]);
+        if (!el) return;
+        if (el.value.trim() === '' || el.dataset.auto === '1') {
+          el.value = pair[1] || '';
+          el.dataset.auto = pair[1] ? '1' : '';
+        }
+      });
+    }
+
+    static scheduleCheck() {
+      clearTimeout(AppState.uatCheckTimer);
+      const submitBtn = document.getElementById('btnSubmitNew');
+      if (submitBtn) submitBtn.disabled = true;
+      AppState.derivedNewCustomerData = {};
+      AppState.uatCheckTimer = setTimeout(UatNewRequestForm.runCheck, 400);
+    }
+
+    static runCheck() {
+      if (!AppState.isUat) return;
+      const code = document.getElementById('newId').value.trim();
+      const co = document.getElementById('newUatCustCompany').value.trim().toUpperCase();
+      const vco = document.getElementById('newUatVendCompany').value.trim().toUpperCase();
+      const feedback = document.getElementById('codeFeedback');
+      const submitBtn = document.getElementById('btnSubmitNew');
+      AppState.derivedNewCustomerData = {};
+      submitBtn.disabled = true;
+
+      const label = c => c ? (ReferenceData.companyName(c) ? `${c} - ${ReferenceData.companyName(c)}` : c) : '--';
+      document.getElementById('derivedCustCompany').innerText = label(co);
+      document.getElementById('derivedVendCompany').innerText = label(vco);
+
+      const isChainOf4 = !!(co && vco && IcCodeResolver.isChainOf4(co, vco));
+      const cfg = document.getElementById('derivedConfigType');
+      if (co && vco) {
+        cfg.innerHTML = isChainOf4 ? CHAIN_BADGES.chainOf4 : CHAIN_BADGES.chainOf2;
+      } else {
+        cfg.innerText = '--';
+      }
+
+      const chainInfo = isChainOf4 ? '<div class="alert alert-info py-2 px-3 mt-2 mb-2 small shadow-sm border-0"><i class="bi bi-link-4 me-2"></i><strong>Chain of 4 Auto-detected:</strong> ONCH acts as the middleman. The ONCH Customer and Vendor master data will be automatically generated upon DMF export.</div>' : '';
+
+      if (!code || !co || !vco) {
+        feedback.innerHTML = code ? '<span class="text-muted"><i class="bi bi-info-circle me-1"></i>Enter both the Shipping and the Receiving company code to continue.</span>' : '';
+        return;
+      }
+
+      const combo = `[${Html.escape(co)} + ${Html.escape(code)}]`;
+      const duplicateHtml = chainInfo + `<span class="text-danger fw-bold"><i class="bi bi-x-circle-fill me-1"></i> Combination ${combo} already exists in the UAT requests.</span>`;
+      const dup = (AppState.requests || []).find(r => String(r.companyCode).toUpperCase() === co && String(r.id).toUpperCase() === code.toUpperCase());
+      if (dup) {
+        feedback.innerHTML = duplicateHtml;
+        return;
+      }
+
+      const seq = ++AppState.uatCheckSeq;
+      feedback.innerHTML = chainInfo + '<span class="text-muted"><span class="spinner-border spinner-border-sm me-1"></span>Checking UAT requests...</span>';
+      ServerApi.call('checkCustomerExists', [co, code, true], res => {
+        if (seq !== AppState.uatCheckSeq || !AppState.isUat) return;
+        if (res.exists) {
+          feedback.innerHTML = duplicateHtml;
+          return;
+        }
+        feedback.innerHTML = chainInfo + `<span class="text-success fw-bold"><i class="bi bi-check-circle-fill me-1"></i> UAT: combination ${combo} is available (free text, not validated against master data).</span>`;
+        const names = IcCodeResolver.defaultNames(co, vco, isChainOf4);
+        AppState.derivedNewCustomerData = {
+          companyCode: co,
+          vendorCompanyCode: vco,
+          id: code,
+          custName: names.custName,
+          vendName: names.vendName
+        };
+        submitBtn.disabled = false;
+      }, err => {
+        if (seq !== AppState.uatCheckSeq) return;
+        feedback.innerHTML = chainInfo + `<span class="text-danger">Error: ${Html.escape(err.message)}</span>`;
+      });
+    }
+  }
+</script>

@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Intercompany Onboarding Portal</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    body { background-color: #f4f6f9; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    .navbar { background: linear-gradient(135deg, #0d6efd, #0b5ed7); }
+    .app-blurred { filter: blur(6px); pointer-events: none; user-select: none; height: 100vh; overflow: hidden; }
+    .card-stat { border: none; border-radius: 10px; transition: all 0.2s ease-in-out; cursor: pointer; user-select: none; height: 100%; }
+    .card-stat:hover { transform: translateY(-3px); box-shadow: 0 .5rem 1rem rgba(0,0,0,.15)!important; }
+    .card-stat.active-filter { box-shadow: 0 0 0 3px #0d6efd !important; background-color: #f0f7ff !important; }
+    .badge-stage { font-size: 0.85rem; padding: 6px 12px; border-radius: 20px; font-weight: 600; }
+    .badge-open { background-color: #6c757d; color: white; }
+    .badge-progress { background-color: #ffc107; color: #212529; }
+    .badge-pending { background-color: #dc3545; color: white; }
+    .badge-validated { background-color: #198754; color: white; }
+    .badge-activated { background-color: #0dcaf0; color: #000; }
+    .dept-badge { font-size: 0.75rem; border-radius: 4px; padding: 3px 8px; font-weight: 600; }
+    .badge-dept-req { background-color: #343a40; color: white; border: 1px solid #fff;}
+    .badge-dept-sc { background-color: #0d6efd; color: white; }
+    .badge-dept-tax { background-color: #ffc107; color: #212529; }
+    .badge-dept-fin { background-color: #198754; color: white; }
+    .badge-vend-req { background-color: #343a40; color: white; border: 1px solid #fff;}
+    .badge-vend-sc { background-color: #0d6efd; color: white; border: 1px solid #fff;}
+    .badge-vend-tax { background-color: #ffc107; color: #212529; border: 1px solid #fff;}
+    .badge-vend-fin { background-color: #198754; color: white; border: 1px solid #fff;}
+    .clickable-row { cursor: pointer; transition: background-color 0.15s; }
+    .clickable-row:hover { background-color: #eef5ff !important; }
+    .nav-tabs .nav-link { color: #495057; font-weight: 600; border-radius: 8px 8px 0 0; }
+    .nav-tabs .nav-link.active { color: #0d6efd; border-bottom: 3px solid #0d6efd; background-color: white; }
+    .dept-card { transition: all 0.25s ease-in-out; display: flex; flex-direction: column; height: 100%; }
+    .dept-card .card-body { flex-grow: 1; }
+    .locked-fields { opacity: 0.6; pointer-events: none; background-color: #f8f9fa; }
+    .role-prompt-card { border: 2px solid #e9ecef; border-radius: 10px; padding: 14px 18px; cursor: pointer; transition: all 0.2s ease-in-out; }
+    .role-prompt-card:hover { border-color: #0d6efd; background-color: #f0f7ff; transform: translateX(4px); }
+    .section-header { cursor: pointer; user-select: none; transition: background-color 0.15s ease-in-out; }
+    .section-header:hover { background-color: #f8f9fa !important; }
+    .rotate-icon { transition: transform 0.25s ease; }
+    .collapsed .rotate-icon { transform: rotate(-90deg); }
+    .table th, .table td { vertical-align: middle !important; padding: 0.75rem !important; }
+    .table-workflow { table-layout: fixed; width: 100%; }
+    .table-workflow th:nth-child(1), .table-workflow td:nth-child(1) { width: 7%; }
+    .table-workflow th:nth-child(2), .table-workflow td:nth-child(2) { width: 13%; }
+    .table-workflow th:nth-child(3), .table-workflow td:nth-child(3) { width: 6%; }
+    .table-workflow th:nth-child(4), .table-workflow td:nth-child(4) { width: 12%; }
+    .table-workflow th:nth-child(5), .table-workflow td:nth-child(5) { width: 10%; }
+    .table-workflow th:nth-child(6), .table-workflow td:nth-child(6) { width: 10%; }
+    .table-workflow th:nth-child(7), .table-workflow td:nth-child(7) { width: 9%; }
+    .table-workflow th:nth-child(8), .table-workflow td:nth-child(8) { width: 9%; }
+    .table-workflow th:nth-child(9), .table-workflow td:nth-child(9) { width: 9%; }
+    .table-workflow th:nth-child(10), .table-workflow td:nth-child(10) { width: 9%; }
+    .table-workflow th:nth-child(11), .table-workflow td:nth-child(11) { width: 6%; text-align: right; }
+    .table-workflow .form-check-input { border: 2px solid #8c98a4 !important; cursor: pointer; }
+    .table th { white-space: nowrap; }
+    .table th.text-end, .table td.text-end { text-align: right !important; }
+    .validation-button-container { display: flex; align-items: center; gap: 8px; }
+    .assignee-label { font-size: 0.75rem; color: #6c757d; font-weight: 600; margin-left: 12px; background-color: #e9ecef; padding: 3px 8px; border-radius: 6px; border: 1px solid #dee2e6;}
+    .assignee-label.assigned { background-color: #d1e7dd !important; border-color: #a3cfbb !important; color: #0a3622 !important; }
+    body.uat-mode { background-color: #fff7ed; }
+    body.uat-mode .navbar { background: linear-gradient(135deg, #fd7e14, #d9480f); }
+    body.uat-mode .modal-header.bg-dark { background-color: #7c2d12 !important; }
+    .env-toggle-box .form-check-input { cursor: pointer; width: 2.6em; height: 1.3em; margin-top: 0; margin-left: 0 !important; }
+    .env-toggle-box .form-check-input:checked { background-color: #fd7e14; border-color: #fd7e14; }
+    .uat-free-input::placeholder { color: #adb5bd; font-style: italic; }
+  </style>
+</head>
+<body>
+
+  <!-- NAVBAR -->
+  <nav class="navbar navbar-dark navbar-expand-lg shadow-sm mb-3">
+    <div class="container-fluid px-4">
+      <a class="navbar-brand fw-bold" href="#">
+        <i class="bi bi-diagram-3-fill me-2"></i>Intercompany Onboarding Portal
+        <span id="envBadge" class="badge bg-light text-dark ms-2" style="display: none;">UAT</span>
+      </a>
+      <div class="d-flex align-items-center gap-3 ms-auto">
+        <div class="form-check form-switch d-flex align-items-center env-toggle-box mb-0">
+          <span class="text-white small me-2 fw-bold"><i class="bi bi-toggles me-1"></i>UAT Mode</span>
+          <input class="form-check-input" type="checkbox" role="switch" id="uatModeToggle" onchange="setEnvironment(this.checked)">
+        </div>
+        <div class="d-flex align-items-center">
+          <span class="text-white small me-2 fw-bold"><i class="bi bi-person-badge-fill me-1"></i>My Department:</span>
+          <select class="form-select form-select-sm bg-white text-dark fw-bold border-0" id="headerRoleSelector" onchange="setGlobalRole(this.value)" style="min-width: 190px;">
+            <option value="requestor">Requestor (Data Entry)</option>
+            <option value="supply-chain">Supply Chain</option>
+            <option value="tax">Tax Department</option>
+            <option value="finance">Finance Department</option>
+            <option value="all">Full Overview (All Depts)</option>
+          </select>
+        </div>
+        <span class="navbar-text text-white-50 small" id="currentUserDisplay">Loading user...</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- TOAST & FULL-SCREEN BLOCKING OVERLAY -->
+  <div id="toastContainer" class="toast-container position-fixed top-0 start-50 translate-middle-x p-3" style="z-index: 9999;"></div>
+  
+  <div id="syncOverlay" class="position-fixed top-0 start-0 w-100 h-100" style="display: none; background-color: rgba(255,255,255,0.75); backdrop-filter: blur(3px); z-index: 10500;">
+    <div class="d-flex flex-column justify-content-center align-items-center h-100">
+      <div class="spinner-border text-primary mb-3" style="width: 4rem; height: 4rem; border-width: 0.4em;" role="status">
+        <span class="visually-hidden">Loading...</span>
+      </div>
+      <h4 class="fw-bold text-primary px-4 py-2 bg-white rounded-pill shadow-sm border" id="syncOverlayText">Syncing latest changes...</h4>
+    </div>
+  </div>
+
+  <!-- MAIN WRAPPER -->
+  <div id="appMainWrapper" class="container-fluid px-4 app-blurred">
+
+    <!-- UAT BANNER -->
+    <div id="uatBanner" class="alert alert-warning border-warning border-start border-4 shadow-sm mb-3" style="display: none;">
+      <div class="d-flex align-items-center">
+        <i class="bi bi-exclamation-triangle-fill me-3 fs-4 text-warning"></i>
+        <div class="small">
+          <strong>UAT MODE ACTIVE</strong> - requests are saved in the <strong>UAT - Vendor &amp; Customer Onboarding DB</strong>, not in PROD.<br>
+          All fields are <strong>free text</strong> and are <strong>not validated against PROD master data</strong>. The requestor collects the information from each function and the functions must validate it before approving. UAT requests cannot be used for PROD: a new request following the standard PROD process (with full master data validation) is required.
+        </div>
+      </div>
+    </div>
+
+    <!-- NAVIGATION TABS -->
+    <ul class="nav nav-tabs mb-3">
+      <li class="nav-item">
+        <button class="nav-link active px-4" id="tab-requests" onclick="switchView('requests')">
+          <i class="bi bi-card-checklist me-2"></i>Onboarding Requests Workflow
+        </button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link px-4" id="tab-master" onclick="switchView('master')">
+          <i class="bi bi-database-check me-2"></i>Active Master Data Explorer (PROD)
+        </button>
+      </li>
+    </ul>
+
+    <!-- VIEW 1: REQUESTS WORKFLOW -->
+    <div id="viewRequests">
+      <!-- KPI STAT CARDS -->
+      <div class="row g-3 mb-4">
+        <div class="col"><div class="card card-stat bg-white shadow-sm p-3 border-start border-primary border-4 active-filter" id="card-All" onclick="setCardFilter('All')"><div class="text-muted small fw-bold">Total</div><div class="h3 fw-bold text-dark mb-0" id="statTotal">0</div></div></div>
+        <div class="col"><div class="card card-stat bg-white shadow-sm p-3 border-start border-warning border-4" id="card-In Progress" onclick="setCardFilter('In Progress')"><div class="text-muted small fw-bold">In Progress</div><div class="h3 fw-bold text-warning mb-0" id="statInProgress">0</div></div></div>
+        <div class="col"><div class="card card-stat bg-white shadow-sm p-3 border-start border-danger border-4" id="card-Pending Validation" onclick="setCardFilter('Pending Validation')"><div class="text-muted small fw-bold">Pending Val</div><div class="h3 fw-bold text-danger mb-0" id="statPending">0</div></div></div>
+        <div class="col"><div class="card card-stat bg-white shadow-sm p-3 border-start border-success border-4" id="card-Fully Validated" onclick="setCardFilter('Fully Validated')"><div class="text-muted small fw-bold">Fully Validated</div><div class="h3 fw-bold text-success mb-0" id="statValidated">0</div></div></div>
+        <div class="col"><div class="card card-stat bg-white shadow-sm p-3 border-start border-dark border-4" id="card-Pending Activation in D365" onclick="setCardFilter('Pending Activation in D365')"><div class="text-muted small fw-bold">Pending Activation in D365</div><div class="h3 fw-bold text-dark mb-0" id="statPendingAct">0</div></div></div>
+        <div class="col"><div class="card card-stat bg-white shadow-sm p-3 border-start border-info border-4" id="card-Activated in D365" onclick="setCardFilter('Activated in D365')"><div class="text-muted small fw-bold">Activated D365</div><div class="h3 fw-bold text-info mb-0" id="statActivated">0</div></div></div>
+      </div>
+
+      <!-- ACTION TOOLBAR -->
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div class="d-flex align-items-center gap-2" id="actionButtonsContainer">
+          <button class="btn btn-primary fw-bold px-3 shadow-sm" onclick="openNewModal()"><i class="bi bi-plus-lg me-1"></i>New IC Relationship</button>
+          
+          <!-- Smart 2-File DMF Import -->
+          <button class="btn btn-outline-info fw-bold px-3 shadow-sm text-dark" onclick="document.getElementById('dmfImportInput').click()"><i class="bi bi-database-down me-1"></i>Import D365 DMF</button>
+          <input type="file" id="dmfImportInput" accept=".xlsx, .xls, .csv" multiple style="display: none;" onchange="handleDmfImport(event)">
+        </div>
+        <div class="flex-grow-1" style="max-width: 450px;">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+            <input type="text" class="form-control form-control-sm border-start-0" id="searchInput" placeholder="Search Code, Name, or Company..." oninput="renderRequests()">
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <button class="btn btn-sm btn-outline-secondary px-3" onclick="loadPortalData(this)"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
+          <button class="btn btn-sm btn-success px-3" id="btnExportCsv" style="display: none;" onclick="exportDmfCsv(this)"><i class="bi bi-download me-1"></i>Export All Validated (ZIP)</button>
+        </div>
+      </div>
+
+      <!-- LOADING SPINNER -->
+      <div id="loadingRequests" class="text-center py-5">
+        <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+          <span class="visually-hidden">Loading...</span>
+        </div>
+        <h5 class="mt-3 text-muted fw-bold">Fetching Live Requests...</h5>
+        <p class="text-muted small">Please wait while we sync with the server.</p>
+      </div>
+
+      <!-- WORKFLOW STAGE SECTIONS -->
+      <div id="workflowSectionsContainer" class="d-flex flex-column gap-4 mb-5" style="display: none;">
+
+        <!-- PENDING ACTIVATION IN D365 SECTION -->
+        <div class="card shadow-sm border-0 border-start border-4 border-dark stage-section-card" id="secContainer-PendingActivation" style="display: none;">
+          <div class="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between section-header" data-bs-toggle="collapse" data-bs-target="#collapse-PendingActivation" aria-expanded="true">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-chevron-down rotate-icon text-muted me-1"></i>
+              <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-ticket-detailed me-2"></i>Pending Activation in D365</h6>
+              <span class="badge bg-dark rounded-pill" id="badgeCount-PendingActivation">0</span>
+            </div>
+            <div class="d-flex align-items-center gap-2" onclick="event.stopPropagation();">
+              <button class="btn btn-sm btn-dark fw-bold shadow-sm" id="btnExportSelected-PendingActivation" style="display: none;" onclick="exportSelectedValidated(this, 'PendingActivation')">
+                <i class="bi bi-download me-1"></i>Export Selected (<span id="selectedCount-PendingActivation">0</span>) (ZIP)
+              </button>
+              <span class="text-muted small">Click to toggle section</span>
+            </div>
+          </div>
+          <div id="collapse-PendingActivation" class="collapse show">
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 table-workflow">
+                  <thead class="table-light">
+                    <tr>
+                      <th><input type="checkbox" class="form-check-input me-1" id="selectAll-PendingActivation" onclick="toggleSelectAllValidated('PendingActivation', this)"> Cust. Co.</th>
+                      <th>IC Code</th><th>Vend. Co.</th><th>Stage</th><th>Pending (Cust)</th><th>Pending (Vend)</th><th>Created By</th><th>Created On</th><th>Updated By</th><th>Last Updated</th><th class="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-PendingActivation"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- IN PROGRESS SECTION -->
+        <div class="card shadow-sm border-0 border-start border-4 border-warning stage-section-card" id="secContainer-InProgress" style="display: none;">
+          <div class="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between section-header" data-bs-toggle="collapse" data-bs-target="#collapse-InProgress" aria-expanded="true">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-chevron-down rotate-icon text-muted me-1"></i>
+              <h6 class="fw-bold mb-0 text-warning"><i class="bi bi-hourglass-split me-2"></i>In Progress</h6>
+              <span class="badge bg-warning text-dark rounded-pill" id="badgeCount-InProgress">0</span>
+            </div>
+            <span class="text-muted small">Click to toggle section</span>
+          </div>
+          <div id="collapse-InProgress" class="collapse show">
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 table-workflow">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Cust. Co.</th><th>IC Code</th><th>Vend. Co.</th><th>Stage</th><th>Pending (Cust)</th><th>Pending (Vend)</th><th>Created By</th><th>Created On</th><th>Updated By</th><th>Last Updated</th><th class="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-InProgress"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PENDING VALIDATION SECTION -->
+        <div class="card shadow-sm border-0 border-start border-4 border-danger stage-section-card" id="secContainer-PendingValidation" style="display: none;">
+          <div class="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between section-header" data-bs-toggle="collapse" data-bs-target="#collapse-PendingValidation" aria-expanded="true">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-chevron-down rotate-icon text-muted me-1"></i>
+              <h6 class="fw-bold mb-0 text-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i>Pending Validation</h6>
+              <span class="badge bg-danger rounded-pill" id="badgeCount-PendingValidation">0</span>
+            </div>
+            <span class="text-muted small">Click to toggle section</span>
+          </div>
+          <div id="collapse-PendingValidation" class="collapse show">
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 table-workflow">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Cust. Co.</th><th>IC Code</th><th>Vend. Co.</th><th>Stage</th><th>Pending (Cust)</th><th>Pending (Vend)</th><th>Created By</th><th>Created On</th><th>Updated By</th><th>Last Updated</th><th class="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-PendingValidation"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- FULLY VALIDATED SECTION -->
+        <div class="card shadow-sm border-0 border-start border-4 border-success stage-section-card" id="secContainer-FullyValidated" style="display: none;">
+          <div class="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between section-header" data-bs-toggle="collapse" data-bs-target="#collapse-FullyValidated" aria-expanded="true">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-chevron-down rotate-icon text-muted me-1"></i>
+              <h6 class="fw-bold mb-0 text-success"><i class="bi bi-check-circle-fill me-2"></i>Fully Validated</h6>
+              <span class="badge bg-success rounded-pill" id="badgeCount-FullyValidated">0</span>
+            </div>
+            <div class="d-flex align-items-center gap-2" onclick="event.stopPropagation();">
+              <button class="btn btn-sm btn-success fw-bold shadow-sm" id="btnExportSelected-FullyValidated" style="display: none;" onclick="exportSelectedValidated(this, 'FullyValidated')">
+                <i class="bi bi-download me-1"></i>Export Selected (<span id="selectedCount-FullyValidated">0</span>) (ZIP)
+              </button>
+              <span class="text-muted small">Click to toggle section</span>
+            </div>
+          </div>
+          <div id="collapse-FullyValidated" class="collapse show">
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 table-workflow">
+                  <thead class="table-light">
+                    <tr>
+                      <th><input type="checkbox" class="form-check-input me-1" id="selectAll-FullyValidated" onclick="toggleSelectAllValidated('FullyValidated', this)"> Cust. Co.</th>
+                      <th>IC Code</th><th>Vend. Co.</th><th>Stage</th><th>Pending (Cust)</th><th>Pending (Vend)</th><th>Created By</th><th>Created On</th><th>Updated By</th><th>Last Updated</th><th class="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-FullyValidated"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ACTIVATED IN D365 SECTION -->
+        <div class="card shadow-sm border-0 border-start border-4 border-info stage-section-card" id="secContainer-Activated" style="display: none;">
+          <div class="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between section-header" data-bs-toggle="collapse" data-bs-target="#collapse-Activated" aria-expanded="true">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-chevron-down rotate-icon text-muted me-1"></i>
+              <h6 class="fw-bold mb-0 text-info"><i class="bi bi-check-circle-fill me-2"></i>Activated in D365</h6>
+              <span class="badge bg-info text-dark rounded-pill" id="badgeCount-Activated">0</span>
+            </div>
+            <div class="d-flex align-items-center gap-2" onclick="event.stopPropagation();">
+              <button class="btn btn-sm btn-info text-dark fw-bold shadow-sm" id="btnExportSelected-Activated" style="display: none;" onclick="exportSelectedValidated(this, 'Activated')">
+                <i class="bi bi-download me-1"></i>Export Selected (<span id="selectedCount-Activated">0</span>) (ZIP)
+              </button>
+              <span class="text-muted small">Click to toggle section</span>
+            </div>
+          </div>
+          <div id="collapse-Activated" class="collapse show">
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 table-workflow">
+                  <thead class="table-light">
+                    <tr>
+                      <th><input type="checkbox" class="form-check-input me-1" id="selectAll-Activated" onclick="toggleSelectAllValidated('Activated', this)"> Cust. Co.</th>
+                      <th>IC Code</th><th>Vend. Co.</th><th>Stage</th><th>Pending (Cust)</th><th>Pending (Vend)</th><th>Created By</th><th>Created On</th><th>Updated By</th><th>Last Updated</th><th class="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-Activated"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- VIEW 2: ACTIVE MASTER DATA EXPLORER -->
+    <div id="viewMaster" style="display: none;">
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body">
+          <div class="row g-3 align-items-center">
+            <div class="col-md-5">
+              <h5 class="fw-bold mb-0 text-primary"><i class="bi bi-database me-2"></i>Active Master Data Explorer</h5>
+              <p class="text-muted small mb-0">Read-only master list of existing IC customers, vendors, and setup reference tables.</p>
+            </div>
+            <div class="col-md-7 d-flex align-items-center gap-2 justify-content-end">
+              <select class="form-select fw-bold border-primary text-primary" id="masterCategorySelector" onchange="onMasterCategoryChange(this.value)" style="max-width: 250px;">
+                <option value="customers">IC Customers (PROD)</option>
+                <option value="vendors">IC Vendors (PROD)</option>
+                <option value="sites">Sites &amp; Warehouses</option>
+                <option value="relationships">IC Relationships</option>
+                <option value="delivery">Modes of Delivery</option>
+                <option value="tax">Sales Tax Groups</option>
+                <option value="channels">Forecast Channels</option>
+                <option value="prices">Price Groups</option>
+              </select>
+              <div class="flex-grow-1" style="max-width: 280px;">
+                <input type="text" class="form-control" id="searchMasterInput" placeholder="Search Master Data..." oninput="renderMasterData()">
+              </div>
+              <button class="btn btn-primary fw-bold text-nowrap" id="btnSyncMaster" onclick="syncMasterData(true)"><i class="bi bi-arrow-repeat me-1"></i>Sync</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card shadow-sm border-0 mb-5">
+        <div class="card-body p-0">
+          <div class="table-responsive" style="max-height: 600px; overflow-y: auto;">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light sticky-top" id="masterTableHead"></thead>
+              <tbody id="masterTableBody">
+                <tr><td colspan="8" class="text-center py-4 text-muted">Loading master data...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- END MAIN WRAPPER -->
+
+  <!-- STARTUP ROLE MODAL -->
+  <div class="modal fade" id="startupRoleModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content shadow-lg border-0">
+        <div class="modal-header bg-primary text-white py-3">
+          <h5 class="modal-title fw-bold"><i class="bi bi-building-gear me-2"></i>Welcome to IC Onboarding Portal</h5>
+        </div>
+        <div class="modal-body py-4 px-4">
+          <p class="text-muted small mb-3">Please select your primary department/function to enter your workspace:</p>
+          <div class="d-flex flex-column gap-2">
+            <div class="role-prompt-card d-flex align-items-center justify-content-between" onclick="confirmStartupRole('requestor')"><div><div class="fw-bold text-secondary"><i class="bi bi-clipboard me-2"></i>Requestor</div><div class="text-muted small">Input Setup Data</div></div><i class="bi bi-arrow-right-circle-fill text-secondary fs-5"></i></div>
+            <div class="role-prompt-card d-flex align-items-center justify-content-between" onclick="confirmStartupRole('supply-chain')"><div><div class="fw-bold text-primary"><i class="bi bi-truck me-2"></i>Supply Chain</div><div class="text-muted small">Company Code, Alias, Delivery Mode, Terms, Site &amp; Warehouse</div></div><i class="bi bi-arrow-right-circle-fill text-primary fs-5"></i></div>
+            <div class="role-prompt-card d-flex align-items-center justify-content-between" onclick="confirmStartupRole('tax')"><div><div class="fw-bold text-warning"><i class="bi bi-receipt me-2"></i>Tax Department</div><div class="text-muted small">Tax / VAT ID &amp; Tax Exempt Status</div></div><i class="bi bi-arrow-right-circle-fill text-warning fs-5"></i></div>
+            <div class="role-prompt-card d-flex align-items-center justify-content-between" onclick="confirmStartupRole('finance')"><div><div class="fw-bold text-success"><i class="bi bi-cash-stack me-2"></i>Finance Department</div><div class="text-muted small">Fin Account, Currency, Payment Terms &amp; Cost Center</div></div><i class="bi bi-arrow-right-circle-fill text-success fs-5"></i></div>
+            <div class="role-prompt-card d-flex align-items-center justify-content-between" onclick="confirmStartupRole('all')"><div><div class="fw-bold text-dark"><i class="bi bi-globe me-2"></i>Full Overview (All Depts)</div><div class="text-muted small">View and edit all fields across all stages</div></div><i class="bi bi-arrow-right-circle-fill text-dark fs-5"></i></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STRUCTURE ERROR MODAL -->
+  <div class="modal fade" id="structureErrorModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content shadow border-0">
+        <div class="modal-header bg-danger text-white">
+          <h5 class="modal-title fw-bold"><i class="bi bi-exclamation-triangle-fill me-2"></i>Invalid Shared IC Code Structure</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div id="structureErrorMessage" class="mb-3 text-dark"></div>
+          <div class="alert alert-light border small text-muted mb-0">
+            <i class="bi bi-envelope-fill me-1 text-primary"></i> Form Owner Contact: <a href="mailto:federico.politi@on.com" class="fw-bold">federico.politi@on.com</a>
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary btn-sm px-4" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- IMPORT PREVIEW MODAL -->
+  <div class="modal fade" id="importPreviewModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+      <div class="modal-content shadow-lg border-0">
+        <div class="modal-header bg-primary text-white py-3">
+          <h5 class="modal-title fw-bold"><i class="bi bi-table me-2"></i>Review Import Data</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body bg-light py-4 px-4">
+          <div id="importSummaryAlert" class="alert alert-info fw-bold shadow-sm border-0"></div>
+          <div class="table-responsive bg-white border rounded shadow-sm" style="max-height: 400px; overflow-y: auto;">
+            <table class="table table-hover table-sm mb-0 align-middle">
+              <thead class="table-light sticky-top">
+                <tr>
+                  <th style="width: 8%;">Status</th>
+                  <th style="width: 15%;">IC Code</th>
+                  <th style="width: 12%;">Sender (Cust)</th>
+                  <th style="width: 12%;">Receiver (Vend)</th>
+                  <th style="width: 12%;">Delivery Mode</th>
+                  <th style="width: 10%;">Site ID</th>
+                  <th>Validation Notes</th>
+                </tr>
+              </thead>
+              <tbody id="importPreviewTbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-success fw-bold px-4 shadow-sm" id="btnConfirmImport"><i class="bi bi-cloud-arrow-up-fill me-2"></i>Confirm &amp; Import</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NEW IC RELATIONSHIP MODAL -->
+  <div class="modal fade" id="newModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header bg-primary text-white">
+          <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>Initiate New IC Relationship</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <form id="newCustomerForm">
+            <div class="d-flex align-items-center">
+              <label class="form-label fw-bold mb-0">Shared IC Code <span class="text-danger">*</span></label>
+              <i class="bi bi-info-circle-fill text-primary ms-2 fs-6" style="cursor: pointer;" data-bs-toggle="collapse" data-bs-target="#infoSharedCode" title="Click for naming conventions"></i>
+            </div>
+            
+            <input type="text" class="form-control mt-2" id="newId" placeholder="e.g. ICT_ATL_SEL" 
+                   onblur="verifySharedIcCode()" 
+                   oninput="resetCodeFeedback(); if(isUatMode) scheduleUatCheck();">
+                   
+            <div id="codeFeedback" class="small mt-2"></div>
+            <div class="collapse mt-2" id="infoSharedCode">
+              <div class="card card-body bg-light border-info border-start border-4 small shadow-sm">
+                <h6 class="fw-bold text-dark mb-2">Important information for creating Shared IC Codes</h6>
+                <p class="mb-2 text-muted">The code is made of 3 pieces of information separated by underscores:</p>
+                <ul class="mb-2 text-muted">
+                  <li><strong>ICT</strong> or <strong>ICC</strong> prefix code which denotes inter-company.</li>
+                  <li><strong>Middle Code</strong> identifying shipping party (Warehouse code for Company A, VEN, or Company A).</li>
+                  <li><strong>Suffix Code</strong> identifying receiving party (Warehouse code, Retail Store code for Company B, or DST).</li>
+                </ul>
+              </div>
+            </div>
+
+            <div id="uatNewFields" class="mt-3" style="display: none;">
+              <div class="alert alert-warning py-2 px-3 small shadow-sm border-0 mb-3">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i><strong>UAT mode:</strong> free text - the IC code and the company codes are not validated against PROD master data.
+              </div>
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold">Shipping Company Code (Customer) <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control uat-free-input" id="newUatCustCompany" placeholder="e.g. ONUS" autocomplete="off" oninput="onUatCompanyInput(this)">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold">Receiving Company Code (Vendor) <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control uat-free-input" id="newUatVendCompany" placeholder="e.g. ONHK" autocomplete="off" oninput="onUatCompanyInput(this)">
+                </div>
+              </div>
+            </div>
+
+            <h6 class="fw-bold text-primary mt-4 border-bottom pb-2">Derived Setup Configuration</h6>
+            <div class="row">
+              <div class="col-md-6 mb-3">
+                <label class="form-label small text-muted fw-bold mb-1">Shipping Company (Customer)</label>
+                <div class="fw-bold text-dark fs-5" id="derivedCustCompany">--</div>
+              </div>
+              <div class="col-md-6 mb-3">
+                <label class="form-label small text-muted fw-bold mb-1">Receiving Company (Vendor)</label>
+                <div class="fw-bold text-dark fs-5" id="derivedVendCompany">--</div>
+              </div>
+              <div class="col-md-12">
+                <label class="form-label small text-muted fw-bold mb-1">Configuration Type</label>
+                <div id="derivedConfigType" class="mt-1">--</div>
+              </div>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-primary px-4 fw-bold shadow-sm" id="btnSubmitNew" onmousedown="submitNewCustomer(this)" disabled>Create Draft</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REASSIGN MODAL -->
+  <div class="modal fade" id="reassignModal" tabindex="-1" style="z-index: 1085;">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content shadow border-0">
+        <div class="modal-header bg-dark text-white">
+          <h5 class="modal-title" id="reassignModalTitle">Reassign Department</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <input type="hidden" id="reassignDept">
+          <label for="newAssigneeEmail" class="form-label fw-bold small">New Assignee Email</label>
+          <input type="email" class="form-control" id="newAssigneeEmail" placeholder="user@on.com">
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-primary" onmousedown="submitReassignment(this)">Confirm Reassignment</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUBMIT TO VALIDATORS MODAL -->
+  <div class="modal fade" id="submitValidationModal" tabindex="-1" style="z-index: 1085;">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content shadow-lg border-0">
+        <div class="modal-header bg-success text-white">
+          <h5 class="modal-title"><i class="bi bi-send-check me-2"></i>Submit to Validators</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <p class="small text-muted mb-3">All required fields have been completed. Please provide the email addresses for the individuals responsible for validating this setup.</p>
+          <div class="mb-3">
+            <label class="form-label small fw-bold">Supply Chain Validator Email <span class="text-danger">*</span></label>
+            <input type="email" class="form-control" id="submitScAssignee" placeholder="supply.user@on.com" autocomplete="nope">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-bold">Tax Validator Email <span class="text-danger">*</span></label>
+            <input type="email" class="form-control" id="submitTaxAssignee" placeholder="tax.user@on.com" autocomplete="nope">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-bold">Finance Validator Email <span class="text-danger">*</span></label>
+            <input type="email" class="form-control" id="submitFinAssignee" placeholder="finance.user@on.com" autocomplete="nope">
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-success fw-bold" id="btnConfirmSubmission" onmousedown="confirmSubmitForValidation(this)">Send Notifications</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUCCESS OVERLAY MODAL -->
+  <div class="modal fade" id="successOverlayModal" tabindex="-1" style="z-index: 1090;">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content border-0 shadow-lg text-center p-4">
+        <div class="modal-body">
+          <i class="bi bi-check-circle-fill text-success" style="font-size: 4rem;"></i>
+          <h4 class="mt-3 fw-bold text-dark">Success!</h4>
+          <p class="text-muted mt-2" id="successOverlayMessage"></p>
+          <button type="button" class="btn-primary mt-3 px-4 fw-bold btn" data-bs-dismiss="modal">Got it</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JIRA TICKET MODAL -->
+  <div class="modal fade" id="jiraTicketModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content shadow-lg border-0">
+        <div class="modal-header" style="background-color: #0052CC; color: white;">
+          <h5 class="modal-title fw-bold" id="jiraModalHeaderTitle"><i class="bi bi-ticket-detailed me-2"></i>Create Finance Systems Jira Ticket</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body py-4 px-4 bg-light">
+          <input type="hidden" id="jiraCompanyCode">
+          <input type="hidden" id="jiraId">
+          <div class="alert alert-info small border-0 shadow-sm mb-4">
+            <i class="bi bi-info-circle-fill me-2"></i><strong>Step 1:</strong> Copy the formatted text below, open the Jira portal, and attach your downloaded DMF ZIP files.
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold small text-secondary">Ticket Summary / Title</label>
+            <div class="input-group shadow-sm">
+              <input type="text" class="form-control bg-white" id="jiraSummary" readonly>
+              <button class="btn btn-secondary fw-bold" onclick="copyToClipboard('jiraSummary')"><i class="bi bi-clipboard me-1"></i>Copy</button>
+            </div>
+          </div>
+          <div class="mb-4">
+            <label class="form-label fw-bold small text-secondary">Ticket Description</label>
+            <div class="input-group shadow-sm">
+              <textarea class="form-control bg-white" id="jiraDescription" rows="16" readonly style="resize: none;"></textarea>
+              <button class="btn btn-secondary fw-bold" onclick="copyToClipboard('jiraDescription')"><i class="bi bi-clipboard me-1"></i>Copy</button>
+            </div>
+          </div>
+          <div class="text-center mt-2 mb-4">
+            <a href="https://onrunning.atlassian.net/servicedesk/customer/portal/10/group/136/create/523" target="_blank" class="btn btn-primary btn-lg fw-bold px-5 shadow"><i class="bi bi-box-arrow-up-right me-2"></i>Open Jira Service Desk Portal</a>
+          </div>
+          <div class="border-top pt-4 border-2" id="apfTicketStatusUpdateContainer">
+            <div class="alert alert-warning small border-0 shadow-sm mb-3">
+              <i class="bi bi-exclamation-circle-fill me-2"></i><strong>Step 2:</strong> After creating the ticket, paste the APF Ticket Number below to update the status to "Pending Activation".
+            </div>
+            <label class="form-label fw-bold small text-secondary">APF Ticket Number</label>
+            <div class="input-group shadow-sm">
+              <input type="text" class="form-control" id="apfTicketInput" placeholder="e.g. APF-12345">
+              <button class="btn btn-success fw-bold px-4" onclick="saveJiraTicket()"><i class="bi bi-floppy me-2"></i>Save Ticket</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT DEPARTMENTAL DETAILS (DUAL PANE) -->
+  <div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog modal-fullscreen">
+      <div class="modal-content bg-light">
+        <div class="modal-header bg-dark text-white py-2 px-4">
+          <h5 class="modal-title fw-bold" id="editModalTitle">Edit Intercompany Relationship</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4" style="overflow-y: auto;">
+          <input type="hidden" id="editId">
+          <input type="hidden" id="editOriginalCompanyCode">
+          <input type="hidden" id="editOriginalVendorCompanyCode">
+
+          <div id="uatEditNotice" class="alert alert-warning py-2 px-3 small shadow-sm border-0 mb-3" style="display: none;">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i><strong>UAT mode:</strong> all fields are free text and are not checked against PROD master data. Collect the values from the respective functions - the functions must validate them.
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center bg-white p-3 rounded shadow-sm mb-3">
+            <div class="d-flex align-items-center">
+              <label class="small fw-bold me-2">Active Role:</label>
+              <select class="form-select form-select-sm d-inline-block" id="modalRoleFilter" onchange="onModalRoleChange()" style="width: auto;">
+                <option value="requestor">Requestor (Data Entry)</option>
+                <option value="all">Full Overview (All Depts)</option>
+                <option value="supply-chain">Supply Chain</option>
+                <option value="tax">Tax Department</option>
+                <option value="finance">Finance</option>
+              </select>
+            </div>
+            <div class="d-flex align-items-center">
+              <span id="autosaveIndicator" style="opacity: 0; transition: opacity 0.3s;"></span>
+              <span class="small fw-bold me-2 ms-3">Overall Status:</span>
+              <span id="overallStatusBadge" class="badge fs-6"></span>
+            </div>
+          </div>
+
+          <div class="row mx-0 mb-3 bg-white p-3 rounded shadow-sm">
+            <div class="col-lg-6 border-end pe-4 d-flex justify-content-between align-items-center">
+              <h4 class="text-primary mb-0"><i class="bi bi-box-arrow-right me-2"></i>IC Customer Setup (Shipping Company)</h4>
+              <div class="d-flex align-items-center gap-2">
+                <label class="form-label small fw-bold mb-0 text-nowrap">Co. Code *:</label>
+                <select class="form-select form-select-sm fw-bold border-primary text-primary" id="editCustCompanyCode" onchange="handleCompanyChange('cust'); updateModalUI()" style="width: auto; min-width: 110px;"></select>
+              </div>
+            </div>
+            <div class="col-lg-6 ps-4 d-flex justify-content-between align-items-center">
+              <h4 class="text-success mb-0"><i class="bi bi-box-arrow-in-left me-2"></i>IC Vendor Setup (Receiving Company)</h4>
+              <div class="d-flex align-items-center gap-2">
+                <label class="form-label small fw-bold mb-0 text-nowrap">Co. Code *:</label>
+                <select class="form-select form-select-sm fw-bold border-success text-success" id="editVendCompanyCode" onchange="handleCompanyChange('vend'); updateModalUI()" style="width: auto; min-width: 110px;"></select>
+              </div>
+            </div>
+          </div>
+
+          <!-- REQUESTOR ROW -->
+          <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center bg-white border rounded shadow-sm px-3 py-2 section-header" data-bs-toggle="collapse" data-bs-target="#collapseReqRow">
+              <h6 class="mb-0 fw-bold text-dark"><i class="bi bi-chevron-down rotate-icon me-2"></i>Requestor Details</h6>
+              <div class="d-flex gap-3 align-items-center">
+                <div class="small fw-bold text-muted">Customer: <span id="summaryCustReq" class="ms-1"></span></div>
+                <div class="small fw-bold text-muted border-start ps-3">Vendor: <span id="summaryVendReq" class="ms-1"></span></div>
+              </div>
+            </div>
+            <div id="collapseReqRow" class="collapse show mt-2">
+              <div class="row mx-0">
+                <div class="col-lg-6 border-end pe-4 py-2">
+                  <div class="card border-0 border-start border-dark border-3 shadow-sm dept-card" id="secCustReq">
+                    <div class="card-body p-0">
+                      <div class="p-3" id="fieldsCustReq">
+                        <div class="row g-2">
+                          <div class="col-md-6"><label class="form-label small fw-bold">Customer Name *</label><input type="text" class="form-control form-control-sm" id="editCustName" oninput="updateModalUI()"></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Search Name</label><input type="text" class="form-control form-control-sm" id="editCustNameAlias" oninput="updateModalUI()"></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Language ID *</label><input type="text" class="form-control form-control-sm" id="editCustLanguageId" placeholder="en-us" oninput="updateModalUI()"></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Location Name or Description</label><input type="text" class="form-control form-control-sm" id="editCustAddrName" oninput="updateModalUI()"></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Purpose</label><input type="text" class="form-control form-control-sm" id="editCustAddrPurpose" oninput="updateModalUI()"></div>
+                          <div class="col-md-3"><label class="form-label small fw-bold">Country (3-char) *</label><input type="text" class="form-control form-control-sm" id="editCustAddrCountry" maxlength="3" oninput="updateModalUI()"></div>
+                          <div class="col-md-3"><label class="form-label small fw-bold">ZIP Code</label><input type="text" class="form-control form-control-sm" id="editCustAddrZip" oninput="updateModalUI()"></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Street *</label><input type="text" class="form-control form-control-sm" id="editCustAddrStreet" oninput="updateModalUI()"></div>
+                          <div class="col-md-3"><label class="form-label small fw-bold">City *</label><input type="text" class="form-control form-control-sm" id="editCustAddrCity" oninput="updateModalUI()"></div>
+                          <div class="col-md-3"><label class="form-label small fw-bold">State Code</label><input type="text" class="form-control form-control-sm" id="editCustAddrState" oninput="updateModalUI()"></div>
+                          <div class="col-md-3"><label class="form-label small fw-bold">County</label><input type="text" class="form-control form-control-sm" id="editCustAddrCounty" oninput="updateModalUI()"></div>
+                          <div class="col-md-3"><label class="form-label small fw-bold">District</label><input type="text" class="form-control form-control-sm" id="editCustAddrDistrict" oninput="updateModalUI()"></div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="d-flex justify-content-end align-items-center gap-3 p-3 border-top bg-light rounded-bottom">
+                      <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="overrideCustReqComplete" onchange="updateModalUI()">
+                        <label class="form-check-label small text-muted" for="overrideCustReqComplete">Mark Complete</label>
+                      </div>
+                      <div class="validation-button-container" id="CustReqValidationContainer"></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-lg-6 ps-4 py-2">
+                  <div class="card border-0 border-start border-dark border-3 shadow-sm dept-card" id="secVendReq">
+                    <div class="card-body p-0">
+                      <div class="p-3" id="fieldsVendReq">
+                        <div class="row g-2">
+                          <div class="col-md-6"><label class="form-label small fw-bold">Vendor Name *</label><input type="text" class="form-control form-control-sm" id="editVendName" oninput="updateModalUI()"></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Vendor Search Name</label><input type="text" class="form-control form-control-sm" id="editVendNameAlias" oninput="updateModalUI()"></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Language ID *</label><input type="text" class="form-control form-control-sm" id="editVendLanguageId" placeholder="en-us" oninput="updateModalUI()"></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Location Name or Description</label><input type="text" class="form-control form-control-sm" id="editVendAddrName" oninput="updateModalUI()"></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Purpose</label><input type="text" class="form-control form-control-sm" id="editVendAddrPurpose" oninput="updateModalUI()"></div>
+                          <div class="col-md-3"><label class="form-label small fw-bold">Country (3-char) *</label><input type="text" class="form-control form-control-sm" id="editVendAddrCountry" maxlength="3" oninput="updateModalUI()"></div>
+                          <div class="col-md-3"><label class="form-label small fw-bold">ZIP Code</label><input type="text" class="form-control form-control-sm" id="editVendAddrZip" oninput="updateModalUI()"></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Street *</label><input type="text" class="form-control form-control-sm" id="editVendAddrStreet" oninput="updateModalUI()"></div>
+                          <div class="col-md-3"><label class="form-label small fw-bold">City *</label><input type="text" class="form-control form-control-sm" id="editVendAddrCity" oninput="updateModalUI()"></div>
+                          <div class="col-md-3"><label class="form-label small fw-bold">State Code</label><input type="text" class="form-control form-control-sm" id="editVendAddrState" oninput="updateModalUI()"></div>
+                          <div class="col-md-3"><label class="form-label small fw-bold">County</label><input type="text" class="form-control form-control-sm" id="editVendAddrCounty" oninput="updateModalUI()"></div>
+                          <div class="col-md-3"><label class="form-label small fw-bold">District</label><input type="text" class="form-control form-control-sm" id="editVendAddrDistrict" oninput="updateModalUI()"></div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="d-flex justify-content-end align-items-center gap-3 p-3 border-top bg-light rounded-bottom">
+                      <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="overrideVendReqComplete" onchange="updateModalUI()">
+                        <label class="form-check-label small text-muted" for="overrideVendReqComplete">Mark Complete</label>
+                      </div>
+                      <div class="validation-button-container" id="VendReqValidationContainer"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUPPLY CHAIN ROW -->
+          <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center bg-white border rounded shadow-sm px-3 py-2 section-header" data-bs-toggle="collapse" data-bs-target="#collapseScRow">
+              <h6 class="mb-0 fw-bold text-primary"><i class="bi bi-chevron-down rotate-icon me-2"></i>Supply Chain Details</h6>
+              <div class="d-flex gap-3 align-items-center">
+                <div class="small fw-bold text-muted">Customer: <span id="summaryCustSc" class="ms-1"></span></div>
+                <div class="small fw-bold text-muted border-start ps-3">Vendor: <span id="summaryVendSc" class="ms-1"></span></div>
+              </div>
+            </div>
+            <div id="collapseScRow" class="collapse show mt-2">
+              <div class="d-flex justify-content-between align-items-center bg-white border border-primary border-opacity-25 rounded shadow-sm px-3 py-2 mb-3 mx-2">
+                <div class="d-flex align-items-center">
+                  <span class="small fw-bold text-muted me-2"><i class="bi bi-person-badge text-primary me-1"></i>SC Assignee:</span>
+                  <span class="assignee-label ms-0" id="labelDeptScAssignee">Not Assigned</span>
+                </div>
+                <button class="btn btn-outline-primary btn-sm fw-bold" onmousedown="openReassignModal('supply-chain')">Reassign</button>
+              </div>
+              <div class="row mx-0">
+                <div class="col-lg-6 border-end pe-4 py-2">
+                  <div class="card border-0 border-start border-primary border-3 shadow-sm dept-card" id="secCustSc">
+                    <div class="card-body p-0">
+                      <div class="p-3" id="fieldsCustSc">
+                        <div class="row g-3">
+                          <div class="col-md-6"><label class="form-label small fw-bold">Delivery Mode *</label><select class="form-select form-select-sm" id="editCustDeliveryMode" onchange="updateModalUI()"></select></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Delivery Terms *</label><select class="form-select form-select-sm" id="editCustDeliveryTerms" onchange="updateModalUI()"></select></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Site ID *</label><select class="form-select form-select-sm" id="editCustSiteId" onchange="handleSiteChange('cust'); updateModalUI()"></select></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Warehouse ID *</label><select class="form-select form-select-sm" id="editCustWarehouseId" onchange="updateModalUI()"></select></div>
+                          <div class="col-md-4"><label class="form-label small fw-bold">Forecast Channel ID</label><select class="form-select form-select-sm" id="editCustSunTAFForecastChannelId" onchange="updateModalUI()"></select></div>
+                          <div class="col-md-4"><label class="form-label small fw-bold">Release Threshold (%) *</label><input type="number" min="0" max="100" class="form-control form-control-sm" id="editCustSunTAFReleaseThreshold" placeholder="e.g. 50" oninput="updateModalUI()"></div>
+                          <div class="col-md-4"><label class="form-label small fw-bold">Release Threshold Method *</label><select class="form-select form-select-sm" id="editCustSunTAFReleaseThreshMethod" onchange="updateModalUI()"><option value="">-- Select --</option><option value="None">None</option><option value="Price">Price</option><option value="Quantity">Quantity</option></select></div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="d-flex justify-content-end align-items-center gap-3 p-3 border-top bg-light rounded-bottom">
+                      <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="overrideCustScComplete" onchange="updateModalUI()">
+                        <label class="form-check-label small text-muted" for="overrideCustScComplete">Mark Complete</label>
+                      </div>
+                      <div class="validation-button-container" id="CustScValidationContainer"></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-lg-6 ps-4 py-2">
+                  <div class="card border-0 border-start border-primary border-3 shadow-sm dept-card" id="secVendSc">
+                    <div class="card-body p-0">
+                      <div class="p-3" id="fieldsVendSc">
+                        <div class="row g-3">
+                          <div class="col-md-6"><label class="form-label small fw-bold">Delivery Mode *</label><select class="form-select form-select-sm" id="editVendDeliveryMode" onchange="updateModalUI()"></select></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Delivery Terms *</label><select class="form-select form-select-sm" id="editVendDeliveryTerms" onchange="updateModalUI()"></select></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Site ID *</label><select class="form-select form-select-sm" id="editVendSiteId" onchange="handleSiteChange('vend'); updateModalUI()"></select></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Warehouse ID *</label><select class="form-select form-select-sm" id="editVendWarehouseId" onchange="updateModalUI()"></select></div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="d-flex justify-content-end align-items-center gap-3 p-3 border-top bg-light rounded-bottom">
+                      <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="overrideVendScComplete" onchange="updateModalUI()">
+                        <label class="form-check-label small text-muted" for="overrideVendScComplete">Mark Complete</label>
+                      </div>
+                      <div class="validation-button-container" id="VendScValidationContainer"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAX ROW -->
+          <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center bg-white border rounded shadow-sm px-3 py-2 section-header" data-bs-toggle="collapse" data-bs-target="#collapseTaxRow">
+              <h6 class="mb-0 fw-bold text-warning"><i class="bi bi-chevron-down rotate-icon me-2"></i>Tax Department Details</h6>
+              <div class="d-flex gap-3 align-items-center">
+                <div class="small fw-bold text-muted">Customer: <span id="summaryCustTax" class="ms-1"></span></div>
+                <div class="small fw-bold text-muted border-start ps-3">Vendor: <span id="summaryVendTax" class="ms-1"></span></div>
+              </div>
+            </div>
+            <div id="collapseTaxRow" class="collapse show mt-2">
+              <div class="d-flex justify-content-between align-items-center bg-white border border-warning border-opacity-50 rounded shadow-sm px-3 py-2 mb-3 mx-2">
+                <div class="d-flex align-items-center">
+                  <span class="small fw-bold text-muted me-2"><i class="bi bi-person-badge text-warning me-1"></i>Tax Assignee:</span>
+                  <span class="assignee-label ms-0" id="labelDeptTaxAssignee">Not Assigned</span>
+                </div>
+                <button class="btn btn-outline-warning text-dark btn-sm fw-bold" onmousedown="openReassignModal('tax')">Reassign</button>
+              </div>
+              <div class="row mx-0">
+                <div class="col-lg-6 border-end pe-4 py-2">
+                  <div class="card border-0 border-start border-warning border-3 shadow-sm dept-card" id="secCustTax">
+                    <div class="card-body p-0">
+                      <div class="p-3" id="fieldsCustTax">
+                        <div class="row g-3">
+                          <div class="col-md-6"><label class="form-label small fw-bold">Sales Tax Group *</label><select class="form-select form-select-sm" id="editCustSalesTaxGroup" onchange="updateModalUI()"></select></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Tax exempt number</label><input type="text" class="form-control form-control-sm" id="editCustTaxId" oninput="updateModalUI()"></div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="d-flex justify-content-end align-items-center gap-3 p-3 border-top bg-light rounded-bottom">
+                      <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="overrideCustTaxComplete" onchange="updateModalUI()">
+                        <label class="form-check-label small text-muted" for="overrideCustTaxComplete">Mark Complete</label>
+                      </div>
+                      <div class="validation-button-container" id="CustTaxValidationContainer"></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-lg-6 ps-4 py-2">
+                  <div class="card border-0 border-start border-warning border-3 shadow-sm dept-card" id="secVendTax">
+                    <div class="card-body p-0">
+                      <div class="p-3" id="fieldsVendTax">
+                        <div class="row g-3">
+                          <div class="col-md-6"><label class="form-label small fw-bold">Sales Tax Group Code</label><select class="form-select form-select-sm" id="editVendSalesTaxGroup" onchange="updateModalUI()"></select></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Tax exempt number</label><input type="text" class="form-control form-control-sm" id="editVendTaxId" oninput="updateModalUI()"></div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="d-flex justify-content-end align-items-center gap-3 p-3 border-top bg-light rounded-bottom">
+                      <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="overrideVendTaxComplete" onchange="updateModalUI()">
+                        <label class="form-check-label small text-muted" for="overrideVendTaxComplete">Mark Complete</label>
+                      </div>
+                      <div class="validation-button-container" id="VendTaxValidationContainer"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- FINANCE ROW -->
+          <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center bg-white border rounded shadow-sm px-3 py-2 section-header" data-bs-toggle="collapse" data-bs-target="#collapseFinRow">
+              <h6 class="mb-0 fw-bold text-success"><i class="bi bi-chevron-down rotate-icon me-2"></i>Finance Department Details</h6>
+              <div class="d-flex gap-3 align-items-center">
+                <div class="small fw-bold text-muted">Customer: <span id="summaryCustFin" class="ms-1"></span></div>
+                <div class="small fw-bold text-muted border-start ps-3">Vendor: <span id="summaryVendFin" class="ms-1"></span></div>
+              </div>
+            </div>
+            <div id="collapseFinRow" class="collapse show mt-2">
+              <div class="d-flex justify-content-between align-items-center bg-white border border-success border-opacity-25 rounded shadow-sm px-3 py-2 mb-3 mx-2">
+                <div class="d-flex align-items-center">
+                  <span class="small fw-bold text-muted me-2"><i class="bi bi-person-badge text-success me-1"></i>Finance Assignee:</span>
+                  <span class="assignee-label ms-0" id="labelDeptFinAssignee">Not Assigned</span>
+                </div>
+                <button class="btn btn-outline-success btn-sm fw-bold" onmousedown="openReassignModal('finance')">Reassign</button>
+              </div>
+              <div class="row mx-0">
+                <div class="col-lg-6 border-end pe-4 py-2">
+                  <div class="card border-0 border-start border-success border-3 shadow-sm dept-card" id="secCustFin">
+                    <div class="card-body p-0">
+                      <div class="p-3" id="fieldsCustFin">
+                        <div class="row g-3">
+                          <div class="col-md-4"><label class="form-label small fw-bold">Invoice Account *</label><select class="form-select form-select-sm" id="editCustInvoiceAccount" onchange="updateModalUI()"></select></div>
+                          <div class="col-md-4"><label class="form-label small fw-bold">Currency *</label><select class="form-select form-select-sm" id="editCustCurrency" onchange="updateModalUI()"></select></div>
+                          <div class="col-md-4"><label class="form-label small fw-bold">Payment Terms *</label><select class="form-select form-select-sm" id="editCustTerms" onchange="updateModalUI()"></select></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Customer Group ID</label><input type="text" class="form-control form-control-sm" id="editCustCustomerGroupId" placeholder="InterCo" oninput="updateModalUI()"></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Party Type *</label><input type="text" class="form-control form-control-sm" id="editCustPartyType" placeholder="Organization" oninput="updateModalUI()"></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Price Customer Group ID *</label><select class="form-select form-select-sm" id="editCustDiscountPriceGroupId" onchange="updateModalUI()"></select></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold d-block">Credit Management</label><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="editCustExcludeCredit" onchange="updateModalUI()"><label class="form-check-label small" for="editCustExcludeCredit">Exclude from Credit Mgmt</label></div></div>
+                        </div>
+                        <h6 class="fw-bold text-success mt-4 mb-3 border-bottom pb-2"><i class="bi bi-tags me-2"></i>Financial Dimensions</h6>
+                        <div class="row g-3">
+                          <div class="col-md-3"><label class="form-label small fw-bold">Account Code *</label><select class="form-select form-select-sm" id="editCustFinAccount" onchange="updateModalUI()"></select></div>
+                          <div class="col-md-3"><label class="form-label small fw-bold">Cost Center *</label><select class="form-select form-select-sm" id="editCustCostCenter" onchange="handleCustCostCenterChange(); updateModalUI();"></select></div>
+                          <div class="col-md-3"><label class="form-label small fw-bold">Management Country</label><input type="text" class="form-control form-control-sm bg-light" id="editCustMgmtCountry" readonly></div>
+                          <div class="col-md-3"><label class="form-label small fw-bold">Sales Channel</label><input type="text" class="form-control form-control-sm bg-light" id="editCustSalesChannel" readonly></div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="d-flex justify-content-end align-items-center gap-3 p-3 border-top bg-light rounded-bottom">
+                      <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="overrideCustFinComplete" onchange="updateModalUI()">
+                        <label class="form-check-label small text-muted" for="overrideCustFinComplete">Mark Complete</label>
+                      </div>
+                      <div class="validation-button-container" id="CustFinValidationContainer"></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-lg-6 ps-4 py-2">
+                  <div class="card border-0 border-start border-success border-3 shadow-sm dept-card" id="secVendFin">
+                    <div class="card-body p-0">
+                      <div class="p-3" id="fieldsVendFin">
+                        <div class="row g-3">
+                          <div class="col-md-4"><label class="form-label small fw-bold">Invoice Account *</label><select class="form-select form-select-sm" id="editVendInvoiceAccount" onchange="updateModalUI()"></select></div>
+                          <div class="col-md-4"><label class="form-label small fw-bold">Currency Code *</label><select class="form-select form-select-sm" id="editVendCurrency" onchange="updateModalUI()"></select></div>
+                          <div class="col-md-4"><label class="form-label small fw-bold">Payment Terms *</label><select class="form-select form-select-sm" id="editVendTerms" onchange="updateModalUI()"></select></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Vendor Group ID</label><input type="text" class="form-control form-control-sm" id="editVendGroupId" placeholder="Interco" oninput="updateModalUI()"></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Vendor Party Type *</label><input type="text" class="form-control form-control-sm" id="editVendPartyType" placeholder="Organization" oninput="updateModalUI()"></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Price Vendor Group ID</label><select class="form-select form-select-sm" id="editVendPriceVendorGroupId" onchange="updateModalUI()"></select></div>
+                          <div class="col-md-6"><label class="form-label small fw-bold">Purchase Order Pool ID *</label><input type="text" class="form-control form-control-sm" id="editVendPurchaseOrderPoolId" placeholder="Bulk" oninput="updateModalUI()"></div>
+                        </div>
+                        <h6 class="fw-bold text-success mt-4 mb-3 border-bottom pb-2"><i class="bi bi-tags me-2"></i>Financial Dimensions</h6>
+                        <div class="row g-3">
+                          <div class="col-md-3"><label class="form-label small fw-bold">Cost Center *</label><select class="form-select form-select-sm" id="editVendCostCenter" onchange="handleVendCostCenterChange(); updateModalUI();"></select></div>
+                          <div class="col-md-3"><label class="form-label small fw-bold">Management Country</label><input type="text" class="form-control form-control-sm bg-light" id="editVendMgmtCountry" readonly></div>
+                          <div class="col-md-3"><label class="form-label small fw-bold">Sales Channel</label><input type="text" class="form-control form-control-sm bg-light" id="editVendSalesChannel" readonly></div>
+                          <div class="col-md-3"><label class="form-label small fw-bold">Vendor Account *</label><select class="form-select form-select-sm" id="editVendAccount" onchange="updateModalUI()"></select></div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="d-flex justify-content-end align-items-center gap-3 p-3 border-top bg-light rounded-bottom">
+                      <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="overrideVendFinComplete" onchange="updateModalUI()">
+                        <label class="form-check-label small text-muted" for="overrideVendFinComplete">Mark Complete</label>
+                      </div>
+                      <div class="validation-button-container" id="VendFinValidationContainer"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+        <div class="modal-footer bg-white border-top py-3 px-4 d-flex justify-content-between">
+          <div>
+            <div id="deleteBtnContainer" style="display: none;">
+              <button type="button" class="btn btn-outline-danger" id="btnDeleteRequest" onmousedown="promptDeleteRequest()"><i class="bi bi-trash3 me-1"></i>Delete Request</button>
+            </div>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-success fw-bold" id="btnSubmitForValidation" onmousedown="submitForValidation()">Submit to Validators</button>
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            <button type="button" class="btn btn-primary fw-bold" id="btnSaveChanges" onmousedown="saveRecord(this)">Save &amp; Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const INITIAL_ENV = '<?= initialEnv ?>';
+  </script>
+<?!= clientBundle ?>
+</body>
+</html>

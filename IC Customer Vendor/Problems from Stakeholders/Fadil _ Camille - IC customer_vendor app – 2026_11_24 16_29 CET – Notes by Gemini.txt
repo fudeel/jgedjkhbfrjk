@@ -1,0 +1,207 @@
+﻿Please rate the new Quick notes tab by taking a short survey.
+Fadil / Camille - IC customer/vendor app
+
+
+Nov 24, 2026
+Camille Picut Fadil Muca
+
+
+App workflow review and troubleshooting for validation errors
+
+
+App workflow and status validation issues
+* Camille reported that validating IC customer and IC vendor records leaves requests stuck in progress.
+* Requests fail to transition into pending validation status after assigning validators.
+* Assigned validators fail to receive notification emails or view pending tasks inside the app.
+* Fadil flagged that recent fixes to Parabola flows connected to the main spreadsheet might have caused errors.
+
+
+Contingency planning and system refresh schedule
+* Camille noted that a manual plan B is required if issues persist before next week.
+* Protecting all progress completed in UAT is critical ahead of next week's scheduled refresh.
+
+
+Next steps
+
+
+Fadil Muca
+* Dig into the app workflow issue to investigate why status updates fail to transition requests from in progress to pending validation before the end of the week.
+* Provide an update on the investigation to Camille by Thursday regarding the app workflow and whether a manual plan B is needed.
+
+
+
+
+
+
+
+
+Want to see more? View the full notes
+Tip: You can always access your full notes from the left sidebar.
+
+
+
+
+
+
+You should review Gemini's notes to make sure they're accurate. Get tips and learn how Gemini takes notes
+Nov 24, 2026
+Fadil / Camille - IC customer/vendor app
+Invited Camille Picut Fadil Muca
+Attachments Fadil / Camille - IC customer/vendor app
+Meeting records Transcript 
+
+
+
+
+Summary
+App workflow review and troubleshooting for validation errors
+
+Workflow Validation Errors
+On-boarding app requests remained stuck in progress despite proper assignment of approvers.
+
+Troubleshooting Parabola Flows
+Reassigning roles failed to trigger expected notification emails or pending validation items.
+
+
+
+
+Next steps
+Fadil Muca
+* Dig into the app workflow issue to investigate why status updates fail to transition requests from in progress to pending validation before the end of the week.
+* Provide an update on the investigation to Camille by Thursday regarding the app workflow and whether a manual plan B is needed.
+
+
+
+
+Details
+On-Boarding App Inter Company Validation Workflow Issues: Camille Picut encountered workflow errors within the on-boarding app while processing inter company vendor and customer data for Mexico (00:04:40). After validating both the inter company customer and vendor, Camille assigned Daniel and themself as approvers for supply chain, tax, and finance details. However, the requests incorrectly remained in an "in progress" status instead of transitioning to "pending validation". Furthermore, Camille did not receive the expected notification emails, and logging in as a supply chain user revealed no pending items requiring validation, with Camille suspecting that self-assignment might be causing the failure (00:02:11) (00:04:40).
+________________
+
+
+Troubleshooting and Parabola Flows Investigation: Fadil Muca suggested that recent fixes to Parabola flows connected to the main spreadsheet managing the data might be responsible for the errors (00:04:40). To test the functionality, Camille reassigned the supply chain role to Fadil instead of Daniel, and the app generated a notification that an email had been sent. Despite this, Fadil confirmed that no email was received in their inbox and logging in as a supply chain user showed zero pending items (00:06:05). Fadil committed to investigating the issue further and hopes to provide a solution by the end of the week, while Camille requested an update by Thursday. Because a UAT refresh is scheduled for the end of next week and they want to avoid losing completed work, Camille noted that a manual plan B will be required if the system solution is not ready (00:07:35).
+
+
+
+
+You should review Gemini's notes to make sure they're accurate. Get tips and learn how Gemini takes notes
+How is the quality of these specific notes? Take a short survey to let us know your feedback, including how helpful the notes were for your needs.
+Nov 24, 2026
+Fadil / Camille - IC customer/vendor app - Transcript
+00:00:02
+
+
+Camille Picut: Sorry, I don't I had back to back meeting. So, I'm not image prepared. Uh, let me open them the app. I find it to share my screen. Um, wait. On boarding app. So, So first adding was that the app I could not enter. Now I can enter. I mean let me try again today. Um Where is the link? I don't know why I didn't save the link. Yes. Sorry. So, let me share my screen. So basically when I log in the app right I select which team I'm in. So when I select requesttor I see all the one that uh we have for
+Fadil Muca: Mhm.
+Camille Picut: Mexico and then I have see the one for Bingington but I'm focusing on Mexico right now. And those are like I've I approved uh as you can see from the requesttor point of view and I submitted the other three different section to for myself and for tax and finance to Daniel.
+
+
+
+
+00:02:11
+
+
+Camille Picut: Now I'm thinking maybe the problem is that I assigned to myself and I cannot assign to myself. I don't know. But if I go back and I log as supply chain, right,
+Fadil Muca: Mhm.
+Camille Picut: my understanding is that I should be seeing those two or three that I approve and that I assign to myself because I'm logging as as me and I'm supply chain so I should be seeing it but I don't see anything and I mean from tax. Yeah, I don't see because I'm also not tax and I haven't checked with Daniel if he should have started there maybe. But I thought if I don't see Daniel doesn't see but maybe it's because I'm also the one that requested. I don't know. But when I did that with Fede like he was seeing right away and I did not receive an email which I'm also supposed to receive as a requesttor as a as a approver sorry. And um and I see them still in progress where they should be in my understanding again they should be pending validation because they've been validated from my side and then pending validation as a requested I submitted them for validation.
+
+
+
+
+00:03:29
+
+
+Camille Picut: So I would say they should be in pending validation but still they are in in this progress. So that's maybe why I can't see them from the other
+Fadil Muca: Okay. Now in this moment I don't know uh but I understood the the flow.
+Camille Picut: Yeah,
+Fadil Muca: So you click basically in um so again you enter
+Camille Picut: let me take a new one. So, I I don't know if I approved them all because maybe I did actually. Yeah, I did. But if I or I don't know if I take one that is not approved.
+Fadil Muca: Okay.
+Camille Picut: So I would mark as validate.
+Fadil Muca: So, wait a minute. Sorry,
+Camille Picut: Yeah.
+Fadil Muca: I need to talk to the AI listening to us. So, the user is clicking basically one of the inter company uh vendors, correct?
+Camille Picut: Yeah.
+Fadil Muca: So for this for this case Berlin this one what what is this?
+Camille Picut: I mean you can take the correct one. Bingan Mexico.
+Fadil Muca: Okay.
+
+
+
+
+00:04:40
+
+
+Camille Picut: I see Mexico and I would validate as a requesttor I would validate the
+Fadil Muca: Okay.
+Camille Picut: uh IC customer and the IC vendor.
+Fadil Muca: Okay.
+Camille Picut: So when I validate both I have a popup message that says who do you want to validate? Who do you want to assign the supply chain tax and finance details for validation? And that's where I put Danielle and myself as the approvers.
+Fadil Muca: Okay.
+Camille Picut: And that should trigger an email to those people and a
+Fadil Muca: Yes.
+Camille Picut: task for them to approve. And I personally didn't receive any email. And when I log as as supply chain user not as requesttor anymore I don't see anything for me pending to validate.
+Fadil Muca: Mhm.
+Camille Picut: So I cannot I cannot complete the step to validate here.
+Fadil Muca: Understood. I understood. Okay. Uh I will uh I mean can you try one? Maybe it's working now because I was work fixing some parabola uh flows connected to the main spreadsheet that managed this data.
+
+
+
+
+00:06:05
+
+
+Fadil Muca: Maybe it was causing errors. I'm not sure about that. So yes,
+Camille Picut: You want me to undo and do again? Maybe I don't know
+Fadil Muca: maybe maybe it will work.
+Camille Picut: cuz what I did is I tried to reassign.
+Fadil Muca: Can you put my name in case instead of Daniel or
+Camille Picut: So yeah, maybe for supply chain I would put your name. See if that's me. Okay. But then yeah, maybe I mean it's me get your email. Um and I have an email has been sent. I don't remember if I had that last time. Do you if you look at your inbox, do you get an email?
+Fadil Muca: Let me check. I don't know how much time it takes to be honest because for now still not.
+Camille Picut: I think it was super fast. But then maybe if you try to log to the app and log as supply chain to see if you see it.
+Fadil Muca: Yes. One second.
+
+
+
+
+00:07:35
+
+
+Camille Picut: Even without the image.
+Fadil Muca: So I should log in as a supply chain, right?
+Camille Picut: Yes. Do you see anything?
+Fadil Muca: Uh I'm looking for the app.
+Camille Picut: Sorry.
+Fadil Muca: Sorry, can you give me the URL that you're using?
+Camille Picut: Yeah.
+Fadil Muca: Thank you. Sorry, I entered. Wait, I share my screen.
+Camille Picut: Yeah. Yeah.
+Fadil Muca: So supply chain.
+Camille Picut: You click subl
+Fadil Muca: Yes, I have zero.
+Camille Picut: and that's where you should see the one I just added.
+Fadil Muca: I understood.
+Camille Picut: This is like yeah what's active in production but that's what should be part of first flow and for me it's because this pending validation like from in progress to pending validation it seems like it's not happening and it
+Fadil Muca: Okay.
+Camille Picut: stays is in progress when actually I validated as a requesttor and I'm I
+Fadil Muca: Okay.
+Camille Picut: assign validators so we should be in that status I believe
+Fadil Muca: I understood. Um I will uh dig into it. I hope I can find a solution as soon as possible. Sorry if I don't know now but I I it will take a lot of time. I mean not a lot but I hope before this uh the end of this week I can do it.
+Camille Picut: Okay.
+Fadil Muca: Maybe I'm not promising anything.
+Camille Picut: Yeah. Just let me know if maybe by Thursday also you see that it's
+Fadil Muca: I will I will definitely let you know.
+Camille Picut: more complicated because Yeah.
+Fadil Muca: Definitely.
+Camille Picut: Yeah. Then I need a plan B basically.
+Fadil Muca: Okay. Okay.
+Camille Picut: So that would be manual um if by then we don't have the Z that system solution because yeah as I was saying like end of next week we do the refresh so we don't want to lose everything that's been done in in UAT.
+Fadil Muca: Okay. Thank you. Thank you very much. Camille
+Camille Picut: Cool. Thanks. See you. Bye. Bye.
+
+
+
+
+Transcription ended after 00:10:26
+
+
+This editable transcript was computer generated and might contain errors. People can also change the text after it was created.

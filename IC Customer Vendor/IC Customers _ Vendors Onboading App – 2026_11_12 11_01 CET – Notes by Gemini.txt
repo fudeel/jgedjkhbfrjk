@@ -1,0 +1,140 @@
+﻿Please rate the new Quick notes tab by taking a short survey.
+IC Customers / Vendors Onboading App
+
+
+Nov 12, 2026
+Mauricio Chavez Federico Politi Maria Fernandez-Martos Truyols Fadil Muca
+
+
+App demonstration covered intercompany customer creation, validation workflows, and master data activation.
+
+
+Intercompany customer and vendor application workflow
+* Federico Politi demonstrated the IC application workflow for creating store returns and warehouse configurations.
+* Form fields map directly to data collection owners across NA, APAC, and LATAM.
+* Finance fields default automatically for invoice accounts, currencies, payment terms, and party IDs.
+* Credit management is automatically excluded for IC customers via an activated DMF download plug.
+* Financial dimensions default to GL sal for customers and GL thin for vendors.
+
+
+Departmental validation and notification process
+* Requestors validate their section first, triggering automated emails to supply chain, tax, and finance contacts.
+* Validators must review requests individually rather than in bulk to ensure thorough verification.
+* Users can reassign validation tasks internally with domain-restricted email validation.
+* Requestors receive a confirmation email once all participating teams approve the setup.
+
+
+Data management and Jira integration
+* Fully validated requests generate DMF-ready files for upload into D365 in a strict sequence.
+* Intercompany trading partnerships establish active connections between onde customers and onch vendors.
+* Requestors generate Jira tickets directly from the app using auto-populated titles and descriptions.
+* Entering the Jira ticket number transitions the request status to pending activation.
+* Master data refreshes from BigQuery update the D365 status to activated once production uploads complete.
+
+
+Production migration and UAT processes
+* UAT-validated customer and vendor setups require exporting from UAT and importing into production.
+* The app automatically validates imported files against production data to prevent duplicate entries.
+* Export files consolidate into unique structures detailing target legal entities and upload orders.
+* Most relational chains operate as a chain of 4 with onch acting as a middleman.
+* Migration workflows require 1 UAT export and import, followed by production imports.
+* Fadil and Farah serve as IT points of contact for technical support and troubleshooting.
+
+
+Next steps
+* [Federico Politi] Validate the supply chain pieces: on a call scheduled for later today.
+* [Federico Politi] Send the remaining items for validation: to Daniel following the supply chain call.
+* [Federico Politi] Create the export and import projects: in production today to support data management.
+
+
+
+
+
+
+
+
+Want to see more? View the full notes
+Tip: You can always access your full notes from the left sidebar.
+
+
+
+
+
+
+You should review Gemini's notes to make sure they're accurate. Get tips and learn how Gemini takes notes
+Nov 12, 2026
+IC Customers / Vendors Onboading App
+Invited Mauricio Chavez Federico Politi Maria Fernandez-Martos Truyols Fadil Muca
+Attachments IC Customers / Vendors Onboading App
+Meeting records Watch video recap Recording 
+
+
+
+
+Summary
+App demonstration covered intercompany customer creation, validation workflows, and master data activation.
+
+App demonstration and process
+Development app interface handles intercompany customer and vendor creation using store returns. Requestors enter supply chain and financial details that trigger department-specific validation emails.
+
+Task validation and export
+Validators review specific sections independently while concurrency controls prevent simultaneous overwrites. Fully validated requests generate Data Management Framework ready files for intercompany setups.
+
+Master data and production
+Jira ticket integration moves requests to pending activation before production upload. Export and import sequences span multiple legal entities with designated technical contacts for support.
+
+
+
+
+Next steps
+* [Federico Politi] Validate the supply chain pieces: on a call scheduled for later today.
+* [Federico Politi] Send the remaining items for validation: to Daniel following the supply chain call.
+* [Federico Politi] Create the export and import projects: in production today to support data management.
+
+
+
+
+Details
+Intercompany Customer and Vendor Creation Process in the App: Federico Politi demonstrates the development app interface for creating intercompany customers and vendors, using store returns managed by ICT as an example. They explain that users select the legal entity name and the receiving warehouse (such as test or lux in Europe), and the app automatically identifies the shipping and receiving companies to establish a chain of two for sales and purchase orders before creating a draft line.
+________________
+
+
+Requestor Responsibilities and Supply Chain Configuration: Federico Politi explains that the requestor collects information from other departments—guided by a reference file mapping fields to specific contacts like Daniel for finance, the tax team, and Thomas for pricing—and enters required supply chain details such as road delivery modes, DAP, site IDs, forecast channel IDs, and quantities, though the requestor lacks permissions to validate supply chain fields.
+________________
+
+
+Finance and Tax Configuration and Validation: Federico Politi details company-specific tax codes, automatic finance field logic, default 90-day payment terms, default euro currency, customer group IDs, credit management exclusion plugs for intercompany customers, and financial dimensions (GL sal for customers and GL thin for vendors). Federico demonstrates saving the data as a requestor, which writes the changes to an underlying spreadsheet.
+________________
+
+
+Multi-Department Email Triggers and Validation Workflow: Federico Politi outlines how the requestor's validation triggers separate notification emails for tax, supply chain, and finance setups. When validators click their email links, they view pending items and review only their respective sections (such as finance or supply chain) to prevent screen clutter.
+________________
+
+
+Task Reassignment and Concurrency Control: Federico Politi demonstrates reassigning a misassigned tax validation task to Fadil Muca using company-validated email domains (`on.com` or `running.com`), after which Fadil Muca marks it as validated. Federico highlights that the app includes a concurrency control feature preventing simultaneous overwrites if multiple users attempt edits at the same time.
+________________
+
+
+Downloading DMF-Ready Files and Intercompany Setup: Federico Politi shows how to generate and download Data Management Framework ready files from fully validated requests, covering customer v3 tables, vendor tables, and intercompany trading partnerships that connect an onDE customer with an onCH vendor, along with verifying sales and purchase order intercompany parameters.
+________________
+
+
+Procurement Policies, Jira Ticket Creation, and Master Data Activation: Federico Politi explains hardcoded procurement policy data entities and demonstrates using an app button to generate a Jira ticket title, description, and portal link; after entering the ticket ID (`APF 12345`), the status moves to pending activation while the finance system uploads the customer in production, updating to activated in Dynamics 365 once BigQuery refreshes the master data.
+________________
+
+
+Production Export Projects and Import Validation: Federico Politi explains creating export projects in production across affected legal entities (including the US, UK, China, Korea, Canada, Australia, Hong Kong, Japan, Mexico, and onCH), downloading the required files, and importing them so the app automatically validates against production to prevent duplicates.
+________________
+
+
+Bulk Export Consolidation and Delivery Chain Structures: Federico Politi reviews an import screen example with 10 entries and notes that price group setups and supply chain validation with Daniel remain pending before bulk export files can be downloaded. Mauricio Chavez asks whether validation happens in bulk, and Federico Politi clarifies that validations must be performed one-by-one, while the final export file consolidates data by legal entity and distinguishes between chain of two and chain of four delivery structures.
+________________
+
+
+Environment Export and Import Sequences and IT Support Contacts: Federico Politi outlines the required sequence of exports and imports, consisting of one export and import in user acceptance testing, one export from user acceptance testing, and one import in production. Federico Politi designates Fadil Muca and Farah as technical points of contact for app issues, noting Fadil Muca's extensive IT knowledge and ability to read code.
+
+
+
+
+You should review Gemini's notes to make sure they're accurate. Get tips and learn how Gemini takes notes
+How is the quality of these specific notes? Take a short survey to let us know your feedback, including how helpful the notes were for your needs.

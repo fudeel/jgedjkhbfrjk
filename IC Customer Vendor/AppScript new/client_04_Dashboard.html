@@ -1,0 +1,324 @@
+<script>
+  /* =====================================================================
+     CLIENT 04 · DASHBOARD
+     Loading the requests, the stage cards, the role / card filters, the
+     stage tables and the "export selected" check boxes.
+     ===================================================================== */
+
+  /** Loads the requests of the current environment. */
+  class PortalData {
+    /**
+     * @param {HTMLElement|null} btnElement the Refresh button, if the user clicked it
+     * @param {boolean} silent refresh without dimming the tables
+     */
+    static load(btnElement = null, silent = false) {
+      if (AppState.isFetchingData) return;
+      AppState.isFetchingData = true;
+      const loadSeq = ++AppState.dataLoadSeq;
+      let loader = document.getElementById('loadingRequests');
+      let workflowContainer = document.getElementById('workflowSectionsContainer');
+      let syncOverlay = document.getElementById('syncOverlay');
+
+      if (AppState.requests.length === 0) {
+        if (loader) loader.style.display = 'block';
+        if (workflowContainer) workflowContainer.style.display = 'none';
+      } else if (!silent) {
+        if (workflowContainer) {
+          workflowContainer.style.opacity = '0.5';
+          workflowContainer.style.pointerEvents = 'none';
+        }
+        if (syncOverlay) syncOverlay.style.display = 'block';
+      }
+
+      const button = btnElement ? new BusyButton(btnElement, Html.spinner('Refreshing...')) : null;
+      const restoreButton = () => { if (button) button.restore(); };
+      const finish = () => {
+        AppState.isFetchingData = false;
+        if (loader) loader.style.display = 'none';
+        if (syncOverlay) syncOverlay.style.display = 'none';
+        if (workflowContainer) {
+          workflowContainer.style.display = 'flex';
+          workflowContainer.style.opacity = '1';
+          workflowContainer.style.pointerEvents = 'auto';
+        }
+        restoreButton();
+      };
+
+      ServerApi.call('getRequests', [AppState.isUat], data => {
+        if (loadSeq !== AppState.dataLoadSeq) { restoreButton(); return; } // answer of an older load
+        AppState.isFetchingData = false;
+        AppState.requests = data;
+        finish();
+        DashboardStats.update();
+        RequestBoard.render();
+      }, err => {
+        if (loadSeq !== AppState.dataLoadSeq) { restoreButton(); return; }
+        finish();
+        Toast.error("Server Error loading requests: " + err.message);
+      });
+    }
+
+    /** PROD start-up: show the cached master data and picklists while fresh ones load. */
+    static loadCached() {
+      let cachedCust = LocalCache.read(LocalCache.KEYS.MASTER_CUSTOMERS);
+      if (cachedCust) { try { AppState.masterCustomers = JSON.parse(cachedCust); } catch (e) {} }
+      let cachedVend = LocalCache.read(LocalCache.KEYS.MASTER_VENDORS);
+      if (cachedVend) { try { AppState.masterVendors = JSON.parse(cachedVend); } catch (e) {} }
+      let cachedRef = LocalCache.read(LocalCache.KEYS.REFERENCE);
+      if (cachedRef) { try { AppState.refData = JSON.parse(cachedRef); ReferenceData.buildDropdowns(); } catch (e) {} }
+    }
+  }
+
+  /** Which requests a role sees. Validators only see what waits for their department. */
+  class RequestVisibility {
+    /**
+     * @param {Object} r request
+     * @param {string} role
+     * @param {boolean} validatorSeesPending the stage cards count Pending Validation for the
+     *        "validator" role; the tables do not list them (kept as in the original page)
+     */
+    static isVisible(r, role, validatorSeesPending) {
+      let recStage = Stages.normalize(r.stage);
+      if (Roles.canManage(role)) return true;
+      if (recStage === 'Fully Validated' || recStage === 'Pending Activation in D365' || recStage === 'Activated in D365') return true;
+      if (recStage === 'Pending Validation') {
+        if (role === 'supply-chain') return r.pendingActions.includes('Cust-SC') || r.pendingActions.includes('Vend-SC');
+        if (role === 'tax') return r.pendingActions.includes('Cust-Tax') || r.pendingActions.includes('Vend-Tax');
+        if (role === 'finance') return r.pendingActions.includes('Cust-Fin') || r.pendingActions.includes('Vend-Fin');
+        if (role === 'validator') return !!validatorSeesPending;
+      }
+      return false;
+    }
+  }
+
+  /** The counters on the stage cards. */
+  class DashboardStats {
+    static update() {
+      let currentRole = AppState.activeRole || 'all';
+      let roleRequests = AppState.requests.filter(r => RequestVisibility.isVisible(r, currentRole, true));
+      const count = predicate => roleRequests.filter(predicate).length;
+
+      document.getElementById('statTotal').innerText = roleRequests.length;
+      document.getElementById('statInProgress').innerText = count(r => r.stage === 'In Progress');
+      document.getElementById('statPending').innerText = count(r => r.stage === 'Pending Validation');
+      document.getElementById('statValidated').innerText = count(r => r.stage === 'Fully Validated' || r.stage === 'Validated');
+      let pendingActEl = document.getElementById('statPendingAct');
+      if (pendingActEl) pendingActEl.innerText = count(r => r.stage === 'Pending Activation in D365');
+      document.getElementById('statActivated').innerText = count(r => r.stage === 'Activated in D365');
+    }
+  }
+
+  /** Role selector, stage cards and the Requests / Master Data tabs. */
+  class Dashboard {
+    /** "Select your role" at start-up. */
+    static confirmStartupRole(role) {
+      document.getElementById('appMainWrapper').classList.remove('app-blurred');
+      Dashboard.setRole(role);
+      Modals.startupRole.hide();
+    }
+
+    static setRole(role) {
+      AppState.activeRole = role;
+      let headerSel = document.getElementById('headerRoleSelector');
+      if (headerSel) headerSel.value = role;
+      let modalSel = document.getElementById('modalRoleFilter');
+      if (modalSel) modalSel.value = role;
+
+      Dashboard.updateExportButton(AppState.activeCardStage, role);
+
+      let actionBtns = document.getElementById('actionButtonsContainer');
+      if (actionBtns) {
+        actionBtns.style.display = Roles.canManage(role) ? 'flex' : 'none';
+      }
+
+      RequestBoard.render();
+      DashboardStats.update();
+    }
+
+    static setCardFilter(stage) {
+      AppState.activeCardStage = stage;
+      Stages.CARD_FILTERS.forEach(s => {
+        let card = document.getElementById(`card-${s}`);
+        if (card) {
+          if (s === stage) card.classList.add('active-filter');
+          else card.classList.remove('active-filter');
+        }
+      });
+      Dashboard.updateExportButton(stage, AppState.activeRole);
+      RequestBoard.render();
+    }
+
+    static updateExportButton(stage, role) {
+      let btnExport = document.getElementById('btnExportCsv');
+      btnExport.style.display = (Stages.EXPORT_FILTERS.includes(stage) && Roles.canManage(role)) ? 'inline-block' : 'none';
+    }
+
+    static switchView(view) {
+      document.getElementById('tab-requests').classList.toggle('active', view === 'requests');
+      document.getElementById('tab-master').classList.toggle('active', view === 'master');
+      document.getElementById('viewRequests').style.display = (view === 'requests') ? 'block' : 'none';
+      document.getElementById('viewMaster').style.display = (view === 'master') ? 'block' : 'none';
+      if (view === 'master') MasterDataView.showFromCache();
+    }
+  }
+
+  /** HTML pieces of one dashboard row. */
+  class RequestRowView {
+    static stageBadge(r) {
+      let stageBadge = '<span class="badge badge-stage badge-open">Open</span>';
+      if (r.stage === 'In Progress') {
+        let pct = r.completionPct !== undefined ? r.completionPct : 0;
+        stageBadge = `<span class="badge badge-stage badge-progress">In Progress (${pct}%)</span>`;
+      }
+      if (r.stage === 'Pending Validation') stageBadge = '<span class="badge badge-stage badge-pending">Pending Validation</span>';
+      if (r.stage === 'Fully Validated' || r.stage === 'Validated') stageBadge = '<span class="badge badge-stage badge-validated">Fully Validated</span>';
+      if (r.stage === 'Pending Activation in D365') stageBadge = '<span class="badge badge-stage bg-dark text-white">Pending Activ. in D365</span>';
+      if (r.stage === 'Activated in D365') stageBadge = '<span class="badge badge-stage badge-activated">Activated in D365</span>';
+      return stageBadge;
+    }
+
+    /** Pending department badges of one side ('Cust-' or 'Vend-'), or "Complete". */
+    static pendingBadges(r, sidePrefix, classPrefix) {
+      let html = (r.pendingActions || []).filter(p => p.startsWith(sidePrefix)).map(p => {
+        let badgeClass = p.includes('SC') ? `${classPrefix}-sc` : p.includes('Tax') ? `${classPrefix}-tax` : p.includes('Fin') ? `${classPrefix}-fin` : `${classPrefix}-req`;
+        return `<span class="badge ${badgeClass} dept-badge me-1">${p.replace(sidePrefix, '')}</span>`;
+      }).join('');
+      return html || '<span class="badge bg-success dept-badge"><i class="bi bi-check-lg me-1"></i>Complete</span>';
+    }
+
+    static actions(r, canManage) {
+      if ((Stages.isLocked(r.stage)) && canManage) {
+        return `
+              <button class="btn btn-sm btn-outline-success fw-bold me-1 single-export-btn" title="Export D365 DMF ZIP" data-company="${r.companyCode}" data-id="${r.id}"><i class="bi bi-download"></i></button>
+              <button class="btn btn-sm btn-outline-primary fw-bold single-jira-btn" title="Create Jira Ticket" data-company="${r.companyCode}" data-id="${r.id}"><i class="bi bi-ticket-detailed"></i></button>
+            `;
+      }
+      if (Stages.isDraft(r.stage) && canManage) {
+        return `<button class="btn btn-sm btn-outline-danger fw-bold single-delete-btn" title="Delete Request" data-company="${r.companyCode}" data-id="${r.id}"><i class="bi bi-trash3"></i></button>`;
+      }
+      return '';
+    }
+
+    static formatDate(value) {
+      return value ? new Date(value).toLocaleString([], { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
+    }
+
+    static userName(email) {
+      return email ? email.split('@')[0] : '-';
+    }
+
+    static html(r, st, isSelectable, canManage) {
+      let cCode = r.companyCode ? `<span class="badge bg-light text-dark border">${r.companyCode}</span>` : '';
+      let vCode = (r.vendorData && r.vendorData.companyCode) ? `<span class="badge bg-light text-dark border">${r.vendorData.companyCode}</span>` : `<span class="badge bg-light text-dark border">${r.finAccount || '-'}</span>`;
+      let checkHtml = isSelectable
+        ? `<input type="checkbox" class="form-check-input me-1 val-item-check-${st.domSuffix}" data-company="${r.companyCode}" data-id="${r.id}" onclick="event.stopPropagation(); onValidatedCheckChange('${st.domSuffix}');">`
+        : '';
+      let cDate = RequestRowView.formatDate(r.creationDate);
+      let uDate = RequestRowView.formatDate(r.lastUpdateDate);
+      let cBy = RequestRowView.userName(r.createdBy);
+      let uBy = RequestRowView.userName(r.updatedBy);
+      return `<td>${checkHtml}${cCode}</td><td class="fw-bold text-primary">${r.id}</td><td>${vCode}</td><td>${RequestRowView.stageBadge(r)}</td><td>${RequestRowView.pendingBadges(r, 'Cust-', 'badge-dept')}</td><td>${RequestRowView.pendingBadges(r, 'Vend-', 'badge-vend')}</td><td class="small text-muted text-truncate" style="max-width:90px;" title="${r.createdBy || ''}">${cBy}</td><td class="small text-muted">${cDate}</td><td class="small text-muted text-truncate" style="max-width:90px;" title="${r.updatedBy || ''}">${uBy}</td><td class="small text-muted">${uDate}</td><td class="text-end text-nowrap">${RequestRowView.actions(r, canManage)}</td>`;
+    }
+  }
+
+  /** The five stage tables of the Requests tab. */
+  class RequestBoard {
+    static render() {
+      let search = document.getElementById('searchInput').value.toLowerCase();
+      let currentRole = AppState.activeRole || 'all';
+      const canExportRole = Roles.canManage(currentRole);
+
+      STAGE_KEYS.forEach(st => {
+        let tbody = document.getElementById(`tbody-${st.domSuffix}`);
+        let container = document.getElementById(`secContainer-${st.domSuffix}`);
+        let badgeCount = document.getElementById(`badgeCount-${st.domSuffix}`);
+        if (!tbody || !container) return;
+        tbody.innerHTML = '';
+
+        let isStageMatch = (AppState.activeCardStage === 'All') || (st.id === AppState.activeCardStage);
+        if (!isStageMatch) {
+          container.style.display = 'none';
+          return;
+        }
+
+        let itemsForStage = AppState.requests.filter(r => {
+          if (Stages.normalize(r.stage) !== st.id) return false;
+          let matchesSearch = r.id.toLowerCase().includes(search) || r.name.toLowerCase().includes(search) || (r.companyCode && r.companyCode.toLowerCase().includes(search));
+          let matchesRole = RequestVisibility.isVisible(r, currentRole, false);
+          return matchesSearch && matchesRole;
+        });
+
+        if (badgeCount) badgeCount.innerText = itemsForStage.length;
+        if (itemsForStage.length === 0) {
+          container.style.display = 'none';
+          return;
+        }
+
+        container.style.display = 'block';
+        let isSelectableStage = (st.domSuffix === 'FullyValidated' || st.domSuffix === 'PendingActivation' || st.domSuffix === 'Activated');
+
+        itemsForStage.forEach(r => {
+          let tr = document.createElement('tr');
+          tr.className = 'clickable-row';
+          tr.onclick = function() { EditModal.open(r.companyCode, r.id); };
+          tr.innerHTML = RequestRowView.html(r, st, isSelectableStage && canExportRole, canExportRole);
+          tbody.appendChild(tr);
+        });
+
+        RequestBoard.bindRowButtons(tbody);
+
+        let selectAllEl = document.getElementById(`selectAll-${st.domSuffix}`);
+        if (selectAllEl) {
+          selectAllEl.checked = false;
+          selectAllEl.style.display = canExportRole ? 'inline-block' : 'none';
+        }
+        ValidatedSelection.refresh(st.domSuffix);
+      });
+    }
+
+    /** Row buttons must not open the edit modal. */
+    static bindRowButtons(tbody) {
+      const bind = (selector, action) => {
+        tbody.querySelectorAll(selector).forEach(btn => {
+          btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            action(this.getAttribute('data-company'), this.getAttribute('data-id'), this);
+          });
+        });
+      };
+      bind('.single-export-btn', (company, id, btn) => DmfExport.exportSingle(company, id, btn));
+      bind('.single-jira-btn', (company, id) => JiraTicket.openSingle(company, id));
+      bind('.single-delete-btn', (company, id) => RequestDeletion.quickDelete(company, id));
+    }
+  }
+
+  /** Check boxes of the exportable stages and their "Export Selected" buttons. */
+  class ValidatedSelection {
+    static refresh(domSuffix) {
+      let checked = document.querySelectorAll(`.val-item-check-${domSuffix}:checked`);
+      let countEl = document.getElementById(`selectedCount-${domSuffix}`);
+      let btnEl = document.getElementById(`btnExportSelected-${domSuffix}`);
+      let selectAllEl = document.getElementById(`selectAll-${domSuffix}`);
+      let allBoxes = document.querySelectorAll(`.val-item-check-${domSuffix}`);
+      if (countEl) countEl.innerText = checked.length;
+      if (btnEl) btnEl.style.display = checked.length > 0 ? 'inline-block' : 'none';
+      if (selectAllEl && allBoxes.length > 0) {
+        selectAllEl.checked = (checked.length === allBoxes.length);
+      }
+    }
+
+    static toggleAll(domSuffix, masterCb) {
+      document.querySelectorAll(`.val-item-check-${domSuffix}`).forEach(cb => { cb.checked = masterCb.checked; });
+      ValidatedSelection.refresh(domSuffix);
+    }
+
+    /** [{companyCode, id}] of the ticked rows. */
+    static selected(domSuffix) {
+      let selectedList = [];
+      document.querySelectorAll(`.val-item-check-${domSuffix}:checked`).forEach(cb => {
+        selectedList.push({ companyCode: cb.getAttribute('data-company'), id: cb.getAttribute('data-id') });
+      });
+      return selectedList;
+    }
+  }
+</script>
