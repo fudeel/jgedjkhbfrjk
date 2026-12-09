@@ -257,18 +257,31 @@
 
         EditForm.load(rec);
 
-        Object.entries(VALIDATOR_DEPARTMENTS).forEach(([role, dept]) => {
-          AssigneeLabels.set(dept.prefix, DepartmentAssignments.email(rec, role));
-        });
-
         document.getElementById('modalRoleFilter').value = AppState.activeRole;
         EditModal.refresh();
         EditModal.applyRoleCollapsing();
         Modals.edit.show();
+        PortalData.load(null, true);
       } catch (e) {
         console.error(e);
         alert("Error opening modal window: " + e.message);
       }
+    }
+
+    /** Refresh the open pair's workflow without replacing edits or advancing the editor's conflict token. */
+    static syncWorkflow(records) {
+      const rec = AppState.currentRecord;
+      if (!rec || AppState.isProcessingAction || !document.getElementById('editModal').classList.contains('show')) return;
+      const saved = records.find(r => r.id === rec.id && r.companyCode === rec.companyCode);
+      if (!saved || saved.lastUpdateDate < rec.lastUpdateDate) return;
+      rec.stage = saved.stage;
+      rec.pendingActions = saved.pendingActions;
+      const fields = Object.keys(VALIDATOR_DEPARTMENTS).map(DepartmentAssignments.field);
+      for (const key of fields.concat(Object.values(VALIDATED_BY_PROPERTY))) {
+        rec[key] = saved[key];
+        rec.vendorData[key] = saved.vendorData[key];
+      }
+      EditModal.refresh();
     }
 
     static onRoleChange() {
@@ -314,6 +327,9 @@
         const userRole = document.getElementById('modalRoleFilter').value;
         const isFullyValidated = Stages.isLocked(rec.stage);
         ValidatorReminders.render(rec, userRole);
+        Object.entries(VALIDATOR_DEPARTMENTS).forEach(([role, dept]) => {
+          AssigneeLabels.set(dept.prefix, DepartmentAssignments.email(rec, role));
+        });
 
         let deleteBtnContainer = document.getElementById('deleteBtnContainer');
         if (deleteBtnContainer) {

@@ -17,18 +17,22 @@ function setup(folder, isUat) {
   const rows = { Requests_Customers: [[], customer], Requests_Vendors: [[], vendor], Master_Customers: [[]], Master_Vendors: [[]] };
   const mail = [], writes = [], opened = [];
   const ctx = vm.createContext({
-    SpreadsheetApp: { openById(id) {
+    SpreadsheetApp: { flush() {}, openById(id) {
       opened.push(id);
       return { getSheetByName(name) {
         const tab = rows[name];
         return {
           getLastRow: () => tab.length,
           getDataRange: () => ({ getValues: () => tab.map(row => row.slice()) }),
-          getRange: (r, c) => ({ setValue(value) { writes.push([name, r, c]); tab[r - 1][c - 1] = value; } })
+          getRange: (r, c) => ({
+            setValue(value) { writes.push([name, r, c]); tab[r - 1][c - 1] = value; },
+            setValues([values]) { writes.push([name, r, c]); tab[r - 1].splice(c - 1, values.length, ...values); }
+          })
         };
       } };
     } },
     MailApp: { sendEmail(message) { mail.push(message); } },
+    Session: { getActiveUser: () => ({ getEmail: () => 'requestor@on.com' }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     Utilities: { getUuid: () => 'reminder-test' },
     ScriptApp: { getService: () => ({ getUrl: () => 'https://example.test/portal' }) }
@@ -45,6 +49,38 @@ function setup(folder, isUat) {
 for (const folder of ['AppScript Original', 'AppScript new']) {
   for (const isUat of [false, true]) {
     const name = folder + (isUat ? ' UAT' : ' PROD');
+    test(name + ' assigns the submitted validators to both saved rows before notification', () => {
+      const f = setup(folder, isUat);
+      const emails = ['supply@on.com', 'tax-new@on.com', 'finance@on.com'];
+      f.ctx.MailApp.sendEmail = message => {
+        for (const row of [f.customer, f.vendor]) assert.deepEqual(row.slice(39, 42), emails);
+        f.mail.push(message);
+      };
+      const result = f.ctx.saveAndTriggerValidation({
+        originalId: 'IC_OLD', originalCompanyCode: 'ONCH', originalVendorCompanyCode: 'ONEU', isUat,
+        role: 'requestor', cust: {companyCode: 'ONMX'}, vend: {companyCode: 'ONMX'},
+        validators: { scAssignee: emails[0], taxAssignee: emails[1], finAssignee: emails[2] }
+      });
+      assert.equal(result.success, true, result.message);
+      assert.deepEqual(f.mail.map(m => m.to), emails);
+      const [saved] = f.ctx.getRequests(isUat);
+      for (const side of [saved, saved.vendorData]) {
+        assert.deepEqual([side.sc_assignee, side.tax_assignee, side.fin_assignee], emails);
+      }
+      assert.equal(f.ctx.remindPendingValidators({companyCode:'ONMX', id:'IC_OLD', isUat}).success, true);
+    });
+
+    test(name + ' rejects a missing or ambiguous vendor before assignment or mail', () => {
+      const f = setup(folder, isUat);
+      const submit = () => f.ctx.triggerValidatorEmails({companyCode: 'ONCH', vendorCompanyCode: 'ONEU', id: 'IC_OLD',
+        isUat, scAssignee: 's@on.com', taxAssignee: 't@on.com', finAssignee: 'f@on.com'});
+      f.rows.Requests_Vendors.push(f.vendor.slice());
+      assert.equal(submit().success, false);
+      f.rows.Requests_Vendors.length = 1;
+      assert.equal(submit().success, false);
+      assert.deepEqual(f.writes, []);
+      assert.deepEqual(f.mail, []);
+    });
     test(name + ' reminds only pending departments on an older pair, then verifies the dashboard', () => {
       const f = setup(folder, isUat);
       const before = structuredClone(f.rows);

@@ -39,6 +39,21 @@ class RequestTable {
     this.sheet.getRange(rowIndex + 1, 1, 1, row.length).setValues([row]);
   }
 
+  uniqueRequestIndex(companyCode, id) {
+    const matches = [];
+    this.values().forEach((row, index) => {
+      if (index > 0 && RequestTable.matches(row, companyCode, id)) matches.push(index);
+    });
+    if (matches.length !== 1) throw new Error("Could not identify a unique customer and vendor pair. Refresh and reopen the request.");
+    return matches[0];
+  }
+
+  assignValidators(index, emails, time) {
+    this.sheet.getRange(index + 1, COL.SC_ASSIGNEE + 1, 1, emails.length).setValues([emails]);
+    this.setCell(index, COL.STAGE, STAGES.PENDING_VALIDATION);
+    this.setCell(index, COL.LAST_UPDATE, time);
+  }
+
   append(row) {
     this.sheet.appendRow(row);
   }

@@ -136,31 +136,23 @@ function triggerValidatorEmails(payload) {
     var vendSheet = getRequestsVendorsSheet();
     var newTime = new Date();
 
-    var cData = custSheet.getDataRange().getValues();
-    for (var i = 1; i < cData.length; i++) {
-      if (cData[i][0] == payload.companyCode && cData[i][COL_1] == payload.id) {
-        custSheet.getRange(i + 1, 6).setValue("Pending Validation");
-        custSheet.getRange(i + 1, 40).setValue(payload.scAssignee || "");
-        custSheet.getRange(i + 1, 41).setValue(payload.taxAssignee || "");
-        custSheet.getRange(i + 1, 42).setValue(payload.finAssignee || "");
-        custSheet.getRange(i + 1, 52).setValue(newTime);
-        break;
-      }
-    }
-
-    if (vendSheet.getLastRow() > 1) {
-      var vData = vendSheet.getDataRange().getValues();
-      for (var j = 1; j < vData.length; j++) {
-        if (vData[j][0] == payload.vendorCompanyCode && vData[j][COL_1] == payload.id) {
-          vendSheet.getRange(j + 1, 6).setValue("Pending Validation");
-          vendSheet.getRange(j + 1, 40).setValue(payload.scAssignee || "");
-          vendSheet.getRange(j + 1, 41).setValue(payload.taxAssignee || "");
-          vendSheet.getRange(j + 1, 42).setValue(payload.finAssignee || "");
-          vendSheet.getRange(j + 1, 52).setValue(newTime);
-          break;
-        }
-      }
-    }
+    var emails = [payload.scAssignee, payload.taxAssignee, payload.finAssignee].map(getVal);
+    if (emails.some(email => !email)) throw new Error("Supply Chain, Tax and Finance each need a validator.");
+    var pair = [[custSheet, payload.companyCode], [vendSheet, payload.vendorCompanyCode]].map(function(entry) {
+      var sheet = entry[0], company = entry[1];
+      var matches = [];
+      sheet.getDataRange().getValues().forEach(function(row, i) {
+        if (i > 0 && row[0] == company && row[COL_1] == payload.id) matches.push(i + 1);
+      });
+      if (matches.length !== 1) throw new Error("Could not identify a unique customer and vendor pair. Refresh and reopen the request.");
+      return { sheet: sheet, row: matches[0] };
+    });
+    pair.forEach(function(side) {
+      side.sheet.getRange(side.row, 40, 1, 3).setValues([emails]);
+      side.sheet.getRange(side.row, 6).setValue("Pending Validation");
+      side.sheet.getRange(side.row, 52).setValue(newTime);
+    });
+    SpreadsheetApp.flush();
 
     var appUrl = getAppUrl_();
     var assignments = [
@@ -1244,8 +1236,8 @@ function saveAndTriggerValidation(payload) {
   return triggerValidatorEmails({
     id: payload.originalId,
     isUat: payload.isUat,
-    companyCode: normCo_(payload.cust.companyCode || payload.originalCompanyCode),
-    vendorCompanyCode: normCo_(payload.vend.companyCode || payload.originalVendorCompanyCode),
+    companyCode: saveResult.updatedCustCompanyCode,
+    vendorCompanyCode: saveResult.updatedVendCompanyCode,
     scAssignee: payload.validators.scAssignee,
     taxAssignee: payload.validators.taxAssignee,
     finAssignee: payload.validators.finAssignee

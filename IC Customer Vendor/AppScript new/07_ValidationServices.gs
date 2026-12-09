@@ -59,14 +59,18 @@ class ValidationSubmissionService {
       var vendTable = self.requests.vendors();
       var newTime = new Date();
 
-      ValidationSubmissionService.markPending(custTable, payload.companyCode, payload, newTime);
-      if (vendTable.hasRows()) {
-        ValidationSubmissionService.markPending(vendTable, payload.vendorCompanyCode, payload, newTime);
-      }
+      const assignments = ValidationSubmissionService.assignments(payload);
+      const emails = assignments.map(item => String(item.email || '').trim());
+      if (emails.some(email => !email)) throw new Error("Supply Chain, Tax and Finance each need a validator.");
+      const customer = custTable.uniqueRequestIndex(payload.companyCode, payload.id);
+      const vendor = vendTable.uniqueRequestIndex(payload.vendorCompanyCode, payload.id);
+      custTable.assignValidators(customer, emails, newTime);
+      vendTable.assignValidators(vendor, emails, newTime);
+      self.requests.flush();
 
       var appUrl = self.appUrl.url();
       const warnings = [];
-      ValidationSubmissionService.assignments(payload).forEach(function(item) {
+      assignments.forEach(function(item) {
         var mail = EmailTemplates.validationRequest(item.dept, payload.companyCode, payload.vendorCompanyCode, payload.id, appUrl);
         const warning = self.notifier.send(item.email, mail.subject, mail.body, {
           action: 'submit ' + item.dept, icCode: payload.id, appUrl: appUrl
@@ -86,24 +90,12 @@ class ValidationSubmissionService {
     return this.submit({
       id: payload.originalId,
       isUat: payload.isUat,
-      companyCode: this.environment.normalizeCompanyCode(payload.cust.companyCode || payload.originalCompanyCode),
-      vendorCompanyCode: this.environment.normalizeCompanyCode(payload.vend.companyCode || payload.originalVendorCompanyCode),
+      companyCode: saveResult.updatedCustCompanyCode,
+      vendorCompanyCode: saveResult.updatedVendCompanyCode,
       scAssignee: payload.validators.scAssignee,
       taxAssignee: payload.validators.taxAssignee,
       finAssignee: payload.validators.finAssignee
     });
-  }
-
-  /** Updates the first row of the pair on one tab. */
-  static markPending(table, companyCode, payload, newTime) {
-    var data = table.values();
-    var index = RequestTable.findIndex(data, row => RequestTable.matches(row, companyCode, payload.id));
-    if (index === -1) return;
-    table.setCell(index, COL.STAGE, STAGES.PENDING_VALIDATION);
-    table.setCell(index, COL.SC_ASSIGNEE, payload.scAssignee || "");
-    table.setCell(index, COL.TAX_ASSIGNEE, payload.taxAssignee || "");
-    table.setCell(index, COL.FIN_ASSIGNEE, payload.finAssignee || "");
-    table.setCell(index, COL.LAST_UPDATE, newTime);
   }
 
   static assignments(payload) {

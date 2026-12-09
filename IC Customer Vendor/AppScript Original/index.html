@@ -575,7 +575,7 @@
         </div>
         <div class="modal-footer bg-light">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button type="button" class="btn btn-success fw-bold" id="btnConfirmSubmission" onmousedown="confirmSubmitForValidation(this)">Send Notifications</button>
+          <button type="button" class="btn btn-success fw-bold" id="btnConfirmSubmission" onclick="confirmSubmitForValidation(this)">Assign and notify validators</button>
         </div>
       </div>
     </div>
@@ -1192,8 +1192,8 @@
       }).getReferenceData(false);
     }
 
-    function loadPortalData(btnElement = null, silent = false) {
-      if (isFetchingData) return;
+    function loadPortalData(btnElement = null, silent = false, force = false) {
+      if (isFetchingData && !force) return;
       isFetchingData = true;
       const loadSeq = ++dataLoadSeq;
       let loader = document.getElementById('loadingRequests');
@@ -1226,6 +1226,18 @@
           }
           isFetchingData = false;
           allRequests = data;
+          if (currentRecord && !isProcessingAction && document.getElementById('editModal').classList.contains('show')) {
+            const saved = data.find(r => r.id === currentRecord.id && r.companyCode === currentRecord.companyCode);
+            if (saved && Number(saved.lastUpdateDate) >= Number(currentRecord.lastUpdateDate)) {
+              currentRecord.stage = saved.stage;
+              currentRecord.pendingActions = saved.pendingActions;
+              for (const key of ['sc_assignee', 'tax_assignee', 'fin_assignee', 'req_validated_by', 'sc_validated_by', 'tax_validated_by', 'fin_validated_by']) {
+                currentRecord[key] = saved[key];
+                currentRecord.vendorData[key] = saved.vendorData[key];
+              }
+              updateModalUI();
+            }
+          }
           if (loader) loader.style.display = 'none';
           if (syncOverlay) syncOverlay.style.display = 'none';
           if (workflowContainer) {
@@ -1921,28 +1933,24 @@
         safeSetVal('editVendAddrCounty', vRec.addrCounty || '');
         safeSetVal('editVendAddrDistrict', vRec.addrDistrict || '');
 
-        ['Req','Sc','Tax','Fin'].forEach(pref => {
-          let val = getDepartmentAssignee(currentRecord, pref);
-          let deptLbl = document.getElementById(`labelDept${pref}Assignee`);
-          if (deptLbl) {
-            if (val) {
-              deptLbl.innerText = `Assigned: ${val.split('@')[0]}`;
-              deptLbl.classList.add('assigned');
-            } else {
-              deptLbl.innerText = 'Not Assigned';
-              deptLbl.classList.remove('assigned');
-            }
-          }
-        });
-
         document.getElementById('modalRoleFilter').value = currentActiveRole;
         updateModalUI();
         applyRoleCollapsing();
         editModalObj.show();
+        loadPortalData(null, true);
       } catch (e) {
         console.error(e);
         alert("Error opening modal window: " + e.message);
       }
+    }
+
+    function updateAssigneeLabels() {
+      ['Sc','Tax','Fin'].forEach(pref => {
+        const val = getDepartmentAssignee(currentRecord, pref);
+        const label = document.getElementById(`labelDept${pref}Assignee`);
+        label.innerText = val ? `Assigned: ${val.split('@')[0]}` : 'Not Assigned';
+        label.classList.toggle('assigned', !!val);
+      });
     }
 
     function onModalRoleChange() {
@@ -1967,6 +1975,7 @@
         const userRole = document.getElementById('modalRoleFilter').value;
         const isFullyValidated = ['Fully Validated', 'Validated', 'Pending Activation in D365', 'Activated in D365'].includes(currentRecord.stage);
         updateReminderControl(currentRecord, userRole, isFullyValidated);
+        updateAssigneeLabels();
 
         let deleteBtnContainer = document.getElementById('deleteBtnContainer');
         if (deleteBtnContainer) {
@@ -3674,8 +3683,8 @@
           if (res.success) {
             submitValidationModalObj.hide();
             editModalObj.hide();
-            showToast('Success! Validators have been notified.', 'success');
-            loadPortalData(null, true);
+            showToast(res.mailWarning ? 'Validators assigned. ' + escapeHtmlUat(res.mailWarning) : 'Validators assigned. Apps Script accepted the notifications.', res.mailWarning ? 'error' : 'success');
+            loadPortalData(null, false, true);
           } else if (res.isConflict) {
             submitValidationModalObj.hide();
             editModalObj.hide();

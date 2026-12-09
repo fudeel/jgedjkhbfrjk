@@ -11,8 +11,8 @@
      * @param {HTMLElement|null} btnElement the Refresh button, if the user clicked it
      * @param {boolean} silent refresh without dimming the tables
      */
-    static load(btnElement = null, silent = false) {
-      if (AppState.isFetchingData) return;
+    static load(btnElement = null, silent = false, force = false) {
+      if (AppState.isFetchingData && !force) return;
       AppState.isFetchingData = true;
       const loadSeq = ++AppState.dataLoadSeq;
       let loader = document.getElementById('loadingRequests');
@@ -48,6 +48,7 @@
         if (loadSeq !== AppState.dataLoadSeq) { restoreButton(); return; } // answer of an older load
         AppState.isFetchingData = false;
         AppState.requests = data;
+        EditModal.syncWorkflow(data);
         finish();
         DashboardStats.update();
         RequestBoard.render();

@@ -263,8 +263,9 @@
         if (res.success) {
           Modals.submitValidation.hide();
           Modals.edit.hide();
-          Toast.success('Success! Validators have been notified.');
-          PortalData.load(null, true);
+          if (res.mailWarning) Toast.error('Validators assigned. ' + Html.escape(res.mailWarning));
+          else Toast.success('Validators assigned. Apps Script accepted the notifications.');
+          PortalData.load(null, false, true);
         } else if (res.isConflict) {
           Conflicts.refresh(Modals.submitValidation, Modals.edit);
         } else {
