@@ -101,6 +101,8 @@ The markup still calls `onclick="saveRecord(this)"`, `onchange="setGlobalRole(th
 
 Validators use shared department queues. A department with an early assignment can open an In Progress request to complete its fields. Once the requestor has signed both sides and assigned all three departments, refreshing the dashboard keeps the pair in Pending Validation even when a section needs correction. Each department sees the pending request until it has signed both sides. The existing full-validation, APF and D365 activation rules still apply.
 
+To remind validators about an existing request, select Requestor or Full Overview, open the request in its original environment, and click **Remind validators**. The portal checks the saved assignments and sign-offs at the time of the click. Each department with an assignment and outstanding work receives the IC code, its remaining customer or vendor sections, the dashboard stage, and the portal link for that environment. The result identifies the departments whose email Apps Script accepted and reports any send errors.
+
 1. **"Export All Validated (ZIP)"** (`#btnExportCsv`) calls `exportDmfCsv()`, which has never existed. The button is always hidden, so nobody sees the error.
 2. **Import toast says "into PROD" in UAT too** ("Successfully imported N DMF records into PROD!"). → `DmfImport.confirm`.
 3. **Partial assignments** carry forward into the validator submission form. Reassignment uses the same department fields as the dashboard.
@@ -115,7 +117,7 @@ Only one thing was removed: `readImportCol()` in the page. It was never called.
 
 ## 6. How "no change" was proven
 
-Run `node --test tests/validator-workflow.test.cjs` from this folder to check the current handoff and department-queue rules. The parity results below describe the original refactor.
+Run `node --test tests/validator-workflow.test.cjs tests/validator-reminders.test.cjs` from this folder to check the current handoff, department queues, and reminder workflow. The parity results below describe the original refactor.
 
 Both test suites run the **original** and the **refactored** code side by side on identical copies of a realistic database. The copies hold 9 requests covering every stage, Chain of 2 and Chain of 4, legacy 46-column rows, a missing counterpart column and a numeric IC code. The suites then compare everything observable.
 

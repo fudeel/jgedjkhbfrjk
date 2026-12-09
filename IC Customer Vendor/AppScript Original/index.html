@@ -985,6 +985,7 @@
             </div>
           </div>
           <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-primary" id="btnRemindValidators" onclick="sendValidatorReminders(this)" hidden>Remind validators</button>
             <button type="button" class="btn btn-success fw-bold" id="btnSubmitForValidation" onmousedown="submitForValidation()">Submit to Validators</button>
             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
             <button type="button" class="btn btn-primary fw-bold" id="btnSaveChanges" onmousedown="saveRecord(this)">Save &amp; Close</button>
@@ -2020,6 +2021,10 @@
         let reqVendDone = !!(currentRecord.vendorData && currentRecord.vendorData.req_validated_by);
 
         let submitBtn = document.getElementById('btnSubmitForValidation');
+        document.getElementById('btnRemindValidators').hidden = !(
+          (userRole === 'requestor' || userRole === 'all') && !isFullyValidated && vendRecord.id &&
+          Object.keys(departmentLabels).some(role => hasAssignedDraftWork(currentRecord, role))
+        );
         if (submitBtn) {
           let allCompleted = cReqC && vReqC && cScC && vScC && cTaxC && vTaxC && cFinC && vFinC;
           submitBtn.style.display = (userRole === 'requestor' || userRole === 'all') && !allDepartmentsAssigned(currentRecord) && !isFullyValidated && allCompleted && reqCustDone && reqVendDone ? 'inline-block' : 'none';
@@ -3584,6 +3589,18 @@
     // ==========================================
     // MISSING SUBMISSION TO VALIDATORS HANDLERS
     // ==========================================
+    function sendValidatorReminders(button) {
+      if (button.disabled || isProcessingAction || !currentRecord) return;
+      button.disabled = true;
+      const finish = (message, success) => {
+        button.disabled = false;
+        showToast(escapeHtmlUat(message), success ? 'success' : 'error');
+      };
+      google.script.run.withSuccessHandler(res => finish(res.message, res.success))
+        .withFailureHandler(err => finish(err.message, false))
+        .remindPendingValidators({ companyCode: currentRecord.companyCode, id: currentRecord.id, isUat: isUatMode });
+    }
+
     function submitForValidation() {
       if (isProcessingAction || !currentRecord) return;
 

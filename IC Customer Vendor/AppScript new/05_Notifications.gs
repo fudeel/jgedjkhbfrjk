@@ -45,6 +45,15 @@ class EmailTemplates {
     };
   }
 
+  /** Names the queue and the remaining sides on a previously assigned request. */
+  static validatorReminder(rec, task, url) {
+    return {
+      subject: `[IC Portal] Reminder: ${task.department} setup for ${rec.companyCode} / ${rec.id}`,
+      body: `<p>Select <strong>${task.department}</strong> in the portal and open the request named in the subject under <strong>${rec.stage}</strong>. Your outstanding sections are <strong>${task.sides.join(' and ')}</strong>.</p>` +
+        EmailTemplates.button(url, '#0d6efd', 'Open IC Portal')
+    };
+  }
+
   /** Sent to the Requestor once every department has validated both sides. */
   static fullyValidated(companyCode, id, appUrl) {
     return {

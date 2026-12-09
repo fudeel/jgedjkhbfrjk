@@ -186,6 +186,26 @@
     }
   }
 
+  /** Reminds the assigned departments with work in their current queues. */
+  class ValidatorReminders {
+    static available(rec, role) {
+      return Roles.canManage(role) && !Stages.isLocked(rec.stage) && rec.vendorData && rec.vendorData.id &&
+        Object.keys(VALIDATOR_DEPARTMENTS).some(dept => DepartmentAssignments.email(rec, dept) && RequestVisibility.isVisible(rec, dept));
+    }
+
+    static send(btn) {
+      const rec = AppState.currentRecord;
+      if (!rec || AppState.isProcessingAction || btn.disabled) return;
+      const button = new BusyButton(btn, Html.spinner('Sending...'));
+      const finish = (message, success) => {
+        button.restore();
+        Toast.show(Html.escape(message), success ? 'success' : 'error');
+      };
+      ServerApi.call('remindPendingValidators', [{ companyCode: rec.companyCode, id: rec.id, isUat: AppState.isUat }],
+        res => finish(res.message, res.success), err => finish(err.message, false));
+    }
+  }
+
   /** "Submit to Validators": saves the form, assigns the three validators and e-mails them. */
   class ValidatorSubmission {
     static open() {

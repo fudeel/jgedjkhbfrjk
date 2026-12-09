@@ -91,6 +91,12 @@ function deleteRequest(payload) {
 
 // ---------- Validation workflow ----------
 
+function remindPendingValidators(payload) {
+  var app = app_();
+  app.environment.apply(payload.isUat);
+  return app.validatorReminders.send(payload.companyCode, payload.id);
+}
+
 function triggerValidatorEmails(payload) {
   var app = app_();
   app.environment.apply(payload.isUat);

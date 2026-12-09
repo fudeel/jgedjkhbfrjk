@@ -63,6 +63,7 @@ class AppContainer {
     this.webApp = new WebAppRenderer();
     this.accessLog = new AccessLogService(this.environment, this.accessLogRepository, this.session);
     this.requestQuery = new RequestQueryService(this.environment, this.requests, this.masterData);
+    this.validatorReminders = new ValidatorReminderService(this.requestQuery, this.notifier, this.appUrl, this.locks);
     this.drafts = new DraftRequestService(this.environment, this.requests, this.duplicates, this.session, this.locks);
     this.imports = new RequestImportService(this.environment, this.requests, this.duplicates, this.referenceData, this.session, this.locks);
     this.stageData = new StageDataService(this.environment, this.requests, this.session, this.locks);

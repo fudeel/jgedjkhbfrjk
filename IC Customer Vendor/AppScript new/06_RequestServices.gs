@@ -15,6 +15,15 @@ class RequestQueryService {
   }
 
   list() {
+    return this.read();
+  }
+
+  findPair(companyCode, id) {
+    const matches = this.read({ companyCode, id });
+    return matches.length === 1 && matches[0].vendorData.id ? matches[0] : null;
+  }
+
+  read(target) {
     var custTable = this.requests.customers();
     var vendTable = this.requests.vendors();
     if (!custTable.exists()) throw new Error('Tab "Requests_Customers" was not found in the ' + this.environment.label() + ' spreadsheet.');
@@ -22,6 +31,7 @@ class RequestQueryService {
 
     var custData = custTable.values();
     custData.shift();
+    if (target) custData = custData.filter(row => RequestTable.matches(row, target.companyCode, target.id));
 
     var vendData = [];
     if (vendTable.exists() && vendTable.lastRow() > 1) {
@@ -41,7 +51,7 @@ class RequestQueryService {
       var realStage = StageEvaluator.evaluate(rec, activeCustomerKeys, activeVendorKeys);
       if (rec.stage !== realStage) {
         rec.stage = realStage;
-        custTable.setCell(index + 1, COL.STAGE, realStage); // stage is persisted on the customer row
+        if (!target) custTable.setCell(index + 1, COL.STAGE, realStage);
       }
       return rec;
     });

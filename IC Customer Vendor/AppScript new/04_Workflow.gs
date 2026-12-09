@@ -71,6 +71,25 @@ class PendingActionsCalculator {
   }
 }
 
+/** Saved assignments that still have an actionable customer or vendor section. */
+class ValidatorReminderPlan {
+  static forRequest(rec) {
+    if (rec.stage !== STAGES.IN_PROGRESS && rec.stage !== STAGES.PENDING_VALIDATION) return [];
+    const names = { sc: 'Supply Chain', tax: 'Tax', fin: 'Finance' };
+    const tasks = [];
+    SECTION_ORDER.forEach(({ key, label }) => {
+      if (!names[key]) return;
+      const field = key + '_assignee';
+      const email = String(rec[field] || '').trim() || String(rec.vendorData[field] || '').trim();
+      const sides = [];
+      if (rec.pendingActions.includes('Cust-' + label)) sides.push('Customer');
+      if (rec.pendingActions.includes('Vend-' + label)) sides.push('Vendor');
+      if (email && sides.length) tasks.push({ department: names[key], email, sides });
+    });
+    return tasks;
+  }
+}
+
 /** Derives the workflow stage of a request and its completion percentage. */
 class StageEvaluator {
   /**

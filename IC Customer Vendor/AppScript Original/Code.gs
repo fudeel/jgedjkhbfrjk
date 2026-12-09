@@ -535,6 +535,11 @@ function checkCustomerExists(companyCode, customerCode, isUat) {
 }
 
 function getRequests(isUat) {
+  return readRequests_(isUat);
+}
+
+// A reminder reads only its selected pair and does not write dashboard stage updates.
+function readRequests_(isUat, target) {
   setEnvironment_(isUat);
   var custSheet = getRequestsSheet();
   var vendSheet = getRequestsVendorsSheet();
@@ -545,6 +550,7 @@ function getRequests(isUat) {
 
   var custData = custSheet.getDataRange().getValues();
   custData.shift();
+  if (target) custData = custData.filter(row => row[0] == target.companyCode && row[COL_1] == target.id);
 
   var vendData = [];
   if (vendSheet && vendSheet.getLastRow() > 1) {
@@ -609,10 +615,47 @@ function getRequests(isUat) {
     var realStage = evaluateStage(rec, activeCustomerKeys, activeVendorKeys);
     if (rec.stage !== realStage) {
       rec.stage = realStage;
-      custSheet.getRange(index + 2, 6).setValue(realStage);
+      if (!target) custSheet.getRange(index + 2, 6).setValue(realStage);
     }
     return rec;
   });
+}
+
+function remindPendingValidators(payload) {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(15000);
+    var matches = readRequests_(payload.isUat, { companyCode: payload.companyCode, id: payload.id });
+    if (matches.length !== 1 || !matches[0].vendorData.id) {
+      return { success: false, message: "Could not identify the saved customer and vendor pair. Refresh and check the request." };
+    }
+    var rec = matches[0];
+    if (rec.stage !== "In Progress" && rec.stage !== "Pending Validation") {
+      return { success: false, message: "This request is closed for validation." };
+    }
+    var accepted = [], warnings = [];
+    var url = getAppUrl_();
+    [["SC", "Supply Chain"], ["Tax", "Tax"], ["Fin", "Finance"]].forEach(function(dept) {
+      var label = dept[0], name = dept[1], key = label.toLowerCase() + "_assignee";
+      var email = getVal(rec[key]) || getVal(rec.vendorData[key]);
+      var sides = [];
+      if (rec.pendingActions.includes("Cust-" + label)) sides.push("Customer");
+      if (rec.pendingActions.includes("Vend-" + label)) sides.push("Vendor");
+      if (!email || !sides.length) return;
+      var subject = "[IC Portal] Reminder: " + name + " setup for " + rec.companyCode + " / " + rec.id;
+      var body = "<p>Select <strong>" + name + "</strong> in the portal and open the request named in the subject under <strong>" + rec.stage +
+        "</strong>. Your outstanding sections are <strong>" + sides.join(" and ") + "</strong>.</p><p><a href=\"" + url + "\">Open IC Portal</a></p>";
+      var warning = sendEmailNotification(email, subject, body, { action: "remind " + name, icCode: rec.id, appUrl: url });
+      if (warning) warnings.push(name + " — " + warning);
+      else accepted.push(name);
+    });
+    var message = accepted.length ? "Email accepted for " + accepted.join(", ") + "." : "";
+    return { success: accepted.length > 0 && !warnings.length, message: [message, ...warnings].filter(Boolean).join(" ") || "No assigned department has outstanding work." };
+  } catch (e) {
+    return { success: false, message: e.toString() };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function createRequest(formData) {

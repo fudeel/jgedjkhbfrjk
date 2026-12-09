@@ -5,6 +5,39 @@
 // the "fully validated" notice to the Requestor and reassignments.
 // =====================================================================
 
+/** Sends reminders using a fresh snapshot of the selected pair in the dashboard's environment. */
+class ValidatorReminderService {
+  constructor(query, notifier, appUrl, locks) {
+    this.query = query;
+    this.notifier = notifier;
+    this.appUrl = appUrl;
+    this.locks = locks;
+  }
+
+  send(companyCode, id) {
+    return this.locks.run(() => {
+      const rec = this.query.findPair(companyCode, id);
+      if (!rec) return { success: false, message: 'Could not identify the saved customer and vendor pair. Refresh and check the request.' };
+      if (EXPORTABLE_STAGES.includes(rec.stage)) return { success: false, message: 'This request is closed for validation.' };
+      const tasks = ValidatorReminderPlan.forRequest(rec);
+      if (!tasks.length) return { success: false, message: 'No assigned department has outstanding work.' };
+
+      const url = this.appUrl.url();
+      const accepted = [], warnings = [];
+      for (const task of tasks) {
+        const mail = EmailTemplates.validatorReminder(rec, task, url);
+        const warning = this.notifier.send(task.email, mail.subject, mail.body, {
+          action: 'remind ' + task.department, icCode: rec.id, appUrl: url
+        });
+        if (warning) warnings.push(task.department + ' — ' + warning);
+        else accepted.push(task.department);
+      }
+      const messages = accepted.length ? ['Email accepted for ' + accepted.join(', ') + '.'] : [];
+      return { success: !warnings.length, message: messages.concat(warnings).join(' ') };
+    }, e => ({ success: false, message: e.toString() }));
+  }
+}
+
 /** "Submit for Validation": stores the assignees, moves the pair to Pending Validation and e-mails each validator. */
 class ValidationSubmissionService {
   constructor(environment, requests, stageData, notifier, appUrl, locks) {
