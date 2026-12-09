@@ -4,7 +4,7 @@
 const SPREADSHEET_ID = "1eazNAwkvC9gCcu-rlVAepQyQUyFbH_qIkt1zB3nA0wE";
 const LOG_SPREADSHEET_ID = "1tcEpKL23SJvc9642LtcThpO8fWRtN7lylubK74_C50o";
 // UAT - Vendor & Customer Onboarding DB
-const UAT_SPREADSHEET_ID = "15P84QIu1GYCCxpWuG5HGBvEPHK5Ze2ZaD61ZcL5JQJk";
+const UAT_SPREADSHEET_ID = "19nWO_j0oghLoVp8-SqVXY1jH0K3y4ss4PBrJPbpXfak";
 
 var UAT_MODE = false;
 const COL_1 = 1; 

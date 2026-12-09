@@ -313,6 +313,7 @@
         if (AppState.isProcessingAction) return;
         const userRole = document.getElementById('modalRoleFilter').value;
         const isFullyValidated = Stages.isLocked(rec.stage);
+        ValidatorReminders.render(rec, userRole);
 
         let deleteBtnContainer = document.getElementById('deleteBtnContainer');
         if (deleteBtnContainer) {
@@ -343,7 +344,6 @@
         let reqVendDone = !!(rec.vendorData && rec.vendorData.req_validated_by);
 
         let submitBtn = document.getElementById('btnSubmitForValidation');
-        document.getElementById('btnRemindValidators').hidden = !ValidatorReminders.available(rec, userRole);
         if (submitBtn) {
           let allCompleted = CLIENT_SECTION_RULES.every(rule => completion[rule.key]);
           submitBtn.style.display = Roles.canManage(userRole) && !DepartmentAssignments.allAssigned(rec) && !isFullyValidated && allCompleted && reqCustDone && reqVendDone ? 'inline-block' : 'none';

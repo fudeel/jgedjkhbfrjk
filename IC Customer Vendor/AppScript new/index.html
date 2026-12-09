@@ -985,11 +985,12 @@
             </div>
           </div>
           <div class="d-flex gap-2">
-            <button type="button" class="btn btn-outline-primary" id="btnRemindValidators" onclick="sendValidatorReminders(this)" hidden>Remind validators</button>
+            <button type="button" class="btn btn-outline-primary" id="btnRemindValidators" aria-describedby="reminderHint" onclick="sendValidatorReminders(this)" hidden>Remind validators</button>
             <button type="button" class="btn btn-success fw-bold" id="btnSubmitForValidation" onmousedown="submitForValidation()">Submit to Validators</button>
             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
             <button type="button" class="btn btn-primary fw-bold" id="btnSaveChanges" onmousedown="saveRecord(this)">Save &amp; Close</button>
           </div>
+          <small class="w-100 text-end text-muted" id="reminderHint" hidden></small>
         </div>
       </div>
     </div>

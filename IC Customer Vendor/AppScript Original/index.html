@@ -985,11 +985,12 @@
             </div>
           </div>
           <div class="d-flex gap-2">
-            <button type="button" class="btn btn-outline-primary" id="btnRemindValidators" onclick="sendValidatorReminders(this)" hidden>Remind validators</button>
+            <button type="button" class="btn btn-outline-primary" id="btnRemindValidators" aria-describedby="reminderHint" onclick="sendValidatorReminders(this)" hidden>Remind validators</button>
             <button type="button" class="btn btn-success fw-bold" id="btnSubmitForValidation" onmousedown="submitForValidation()">Submit to Validators</button>
             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
             <button type="button" class="btn btn-primary fw-bold" id="btnSaveChanges" onmousedown="saveRecord(this)">Save &amp; Close</button>
           </div>
+          <small class="w-100 text-end text-muted" id="reminderHint" hidden></small>
         </div>
       </div>
     </div>
@@ -1965,6 +1966,7 @@
         if (isProcessingAction) return;
         const userRole = document.getElementById('modalRoleFilter').value;
         const isFullyValidated = ['Fully Validated', 'Validated', 'Pending Activation in D365', 'Activated in D365'].includes(currentRecord.stage);
+        updateReminderControl(currentRecord, userRole, isFullyValidated);
 
         let deleteBtnContainer = document.getElementById('deleteBtnContainer');
         if (deleteBtnContainer) {
@@ -2021,10 +2023,6 @@
         let reqVendDone = !!(currentRecord.vendorData && currentRecord.vendorData.req_validated_by);
 
         let submitBtn = document.getElementById('btnSubmitForValidation');
-        document.getElementById('btnRemindValidators').hidden = !(
-          (userRole === 'requestor' || userRole === 'all') && !isFullyValidated && vendRecord.id &&
-          Object.keys(departmentLabels).some(role => hasAssignedDraftWork(currentRecord, role))
-        );
         if (submitBtn) {
           let allCompleted = cReqC && vReqC && cScC && vScC && cTaxC && vTaxC && cFinC && vFinC;
           submitBtn.style.display = (userRole === 'requestor' || userRole === 'all') && !allDepartmentsAssigned(currentRecord) && !isFullyValidated && allCompleted && reqCustDone && reqVendDone ? 'inline-block' : 'none';
@@ -3589,11 +3587,33 @@
     // ==========================================
     // MISSING SUBMISSION TO VALIDATORS HANDLERS
     // ==========================================
+    function updateReminderControl(rec, role, closed) {
+      const button = document.getElementById('btnRemindValidators');
+      const hint = document.getElementById('reminderHint');
+      button.hidden = role !== 'requestor' && role !== 'all';
+      let reason = '';
+      if (closed) reason = 'This request is closed for validation.';
+      else if (!rec.vendorData || !rec.vendorData.id) reason = 'The matching vendor record could not be found.';
+      else {
+        const pending = Object.values(departmentLabels).filter(label => {
+          const field = label.toLowerCase() + '_validated_by';
+          return !String(rec[field] || '').trim() || !String(rec.vendorData[field] || '').trim();
+        });
+        if (!pending.length) reason = 'All department sections have been signed.';
+        else if (!pending.some(label => getDepartmentAssignee(rec, label))) reason = 'Assign a validator to a department with outstanding work.';
+      }
+      hint.textContent = reason;
+      hint.hidden = button.hidden || !reason;
+      button.disabled = button.hidden || !!reason || !!button.dataset.sending;
+    }
+
     function sendValidatorReminders(button) {
       if (button.disabled || isProcessingAction || !currentRecord) return;
       button.disabled = true;
+      button.dataset.sending = 'true';
       const finish = (message, success) => {
-        button.disabled = false;
+        delete button.dataset.sending;
+        updateModalUI();
         showToast(escapeHtmlUat(message), success ? 'success' : 'error');
       };
       google.script.run.withSuccessHandler(res => finish(res.message, res.success))

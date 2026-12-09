@@ -188,17 +188,37 @@
 
   /** Reminds the assigned departments with work in their current queues. */
   class ValidatorReminders {
-    static available(rec, role) {
-      return Roles.canManage(role) && !Stages.isLocked(rec.stage) && rec.vendorData && rec.vendorData.id &&
-        Object.keys(VALIDATOR_DEPARTMENTS).some(dept => DepartmentAssignments.email(rec, dept) && RequestVisibility.isVisible(rec, dept));
+    static unavailableReason(rec) {
+      if (Stages.isLocked(rec.stage)) return 'This request is closed for validation.';
+      if (!rec.vendorData || !rec.vendorData.id) return 'The matching vendor record could not be found.';
+      const pending = Object.keys(VALIDATOR_DEPARTMENTS).filter(dept => {
+        const field = VALIDATED_BY_PROPERTY[dept];
+        return !String(rec[field] || '').trim() || !String(rec.vendorData[field] || '').trim();
+      });
+      if (!pending.length) return 'All department sections have been signed.';
+      if (!pending.some(dept => DepartmentAssignments.email(rec, dept))) return 'Assign a validator to a department with outstanding work.';
+      return '';
+    }
+
+    static render(rec, role) {
+      const button = document.getElementById('btnRemindValidators');
+      const hint = document.getElementById('reminderHint');
+      const reason = ValidatorReminders.unavailableReason(rec);
+      button.hidden = !Roles.canManage(role);
+      hint.textContent = reason;
+      hint.hidden = button.hidden || !reason;
+      button.disabled = button.hidden || !!reason || !!button.dataset.sending;
     }
 
     static send(btn) {
       const rec = AppState.currentRecord;
       if (!rec || AppState.isProcessingAction || btn.disabled) return;
       const button = new BusyButton(btn, Html.spinner('Sending...'));
+      btn.dataset.sending = 'true';
       const finish = (message, success) => {
+        delete btn.dataset.sending;
         button.restore();
+        if (AppState.currentRecord) ValidatorReminders.render(AppState.currentRecord, document.getElementById('modalRoleFilter').value);
         Toast.show(Html.escape(message), success ? 'success' : 'error');
       };
       ServerApi.call('remindPendingValidators', [{ companyCode: rec.companyCode, id: rec.id, isUat: AppState.isUat }],
