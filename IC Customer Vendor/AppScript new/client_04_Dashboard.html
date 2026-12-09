@@ -69,6 +69,28 @@
     }
   }
 
+  const VALIDATOR_DEPARTMENTS = Object.freeze({
+    'supply-chain': { prefix: 'Sc', action: 'SC' },
+    tax: { prefix: 'Tax', action: 'Tax' },
+    finance: { prefix: 'Fin', action: 'Fin' }
+  });
+
+  /** Pair-level assignments can be recorded on either sheet. */
+  class DepartmentAssignments {
+    static field(role) {
+      return VALIDATOR_DEPARTMENTS[role].prefix.toLowerCase() + '_assignee';
+    }
+
+    static email(rec, role) {
+      const key = DepartmentAssignments.field(role);
+      return String(rec[key] || '').trim() || String((rec.vendorData || {})[key] || '').trim();
+    }
+
+    static allAssigned(rec) {
+      return Object.keys(VALIDATOR_DEPARTMENTS).every(role => DepartmentAssignments.email(rec, role));
+    }
+  }
+
   /** Which requests a role sees. Validators only see what waits for their department. */
   class RequestVisibility {
     /**
@@ -81,13 +103,12 @@
       let recStage = Stages.normalize(r.stage);
       if (Roles.canManage(role)) return true;
       if (recStage === 'Fully Validated' || recStage === 'Pending Activation in D365' || recStage === 'Activated in D365') return true;
-      if (recStage === 'Pending Validation') {
-        if (role === 'supply-chain') return r.pendingActions.includes('Cust-SC') || r.pendingActions.includes('Vend-SC');
-        if (role === 'tax') return r.pendingActions.includes('Cust-Tax') || r.pendingActions.includes('Vend-Tax');
-        if (role === 'finance') return r.pendingActions.includes('Cust-Fin') || r.pendingActions.includes('Vend-Fin');
-        if (role === 'validator') return !!validatorSeesPending;
-      }
-      return false;
+      if (role === 'validator') return recStage === 'Pending Validation' && !!validatorSeesPending;
+      const department = VALIDATOR_DEPARTMENTS[role];
+      if (!department) return false;
+      const available = recStage === 'Pending Validation' ||
+        (recStage === 'In Progress' && DepartmentAssignments.email(r, role));
+      return !!available && (r.pendingActions.includes('Cust-' + department.action) || r.pendingActions.includes('Vend-' + department.action));
     }
   }
 

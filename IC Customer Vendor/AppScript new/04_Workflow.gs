@@ -44,6 +44,10 @@ class SectionStatus {
     return Values.isFilled(this.entity[this.rules[sectionKey].validatedBy]);
   }
 
+  isAssigned(sectionKey) {
+    return Values.isFilled(this.entity[sectionKey + '_assignee']);
+  }
+
   isComplete(sectionKey) {
     if (this.isValidated(sectionKey)) return true;
     var entity = this.entity;
@@ -102,8 +106,16 @@ class StageEvaluator {
 
     if (rec.stage === STAGES.FULLY_VALIDATED) return rec.stage;
 
+    if (StageEvaluator.hasValidatorHandoff(customer, vendor)) return STAGES.PENDING_VALIDATION;
+
     // Fallback if not 100% complete
     return STAGES.IN_PROGRESS;
+  }
+
+  /** Both requestor sign-offs and all three assignments survive edits and dashboard refreshes. */
+  static hasValidatorHandoff(customer, vendor) {
+    return customer.isValidated('req') && vendor.isValidated('req') &&
+      ['sc', 'tax', 'fin'].every(key => customer.isAssigned(key) || vendor.isAssigned(key));
   }
 
   /** Activated once D365 master data (via BigQuery) holds the customer and the vendor (and ONCH's pair for Chain of 4). */

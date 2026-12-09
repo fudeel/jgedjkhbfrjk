@@ -97,15 +97,15 @@ The markup still calls `onclick="saveRecord(this)"`, `onchange="setGlobalRole(th
 - **Interface segregation.** Services get only the collaborators they use. For example, `ApfTicketService` gets the repository and the lock, but not the mailer or the DMF builder.
 - **Dependency inversion.** Services never call `SpreadsheetApp`, `MailApp` or `LockService` directly. They receive gateways and repositories from `AppContainer`. That is also why the whole server can run in the test harness with fake sheets.
 
-## 5. Behaviour kept on purpose (known issues, not fixed)
+## 5. Workflow behaviour and known issues
 
-You asked for no visible change, so these existing issues were reproduced exactly. Each one is now isolated in one small class, so each can be fixed later as its own change:
+Validators use shared department queues. A department with an early assignment can open an In Progress request to complete its fields. Once the requestor has signed both sides and assigned all three departments, refreshing the dashboard keeps the pair in Pending Validation even when a section needs correction. Each department sees the pending request until it has signed both sides. The existing full-validation, APF and D365 activation rules still apply.
 
 1. **"Export All Validated (ZIP)"** (`#btnExportCsv`) calls `exportDmfCsv()`, which has never existed. The button is always hidden, so nobody sees the error.
 2. **Import toast says "into PROD" in UAT too** ("Successfully imported N DMF records into PROD!"). → `DmfImport.confirm`.
-3. **After reassigning Supply Chain**, the modal's assignee label does not refresh until the request is reopened, because the client writes `supply_assignee` instead of `sc_assignee`. → `Reassignment.applyToRecord`.
+3. **Partial assignments** carry forward into the validator submission form. Reassignment uses the same department fields as the dashboard.
 4. **Master Data tab always reads PROD** (`getActiveMasterCustomers/Vendors` ignore the UAT switch).
-5. **Server and browser disagree on "complete".** The two sides group the required fields differently. For example, the server checks the customer price group and party type under Supply Chain, while the modal checks them under Finance. The server also ignores the "mark complete" override switches. So a section can look complete in the modal while the server still counts it as incomplete. The request then drops back to "In Progress" on the next refresh, and validators never see it. This is the likely cause of the "stuck In Progress" reports (see §11 of the Knowledge Summary in `Knowledge Base/`). → `SECTION_RULES` (server) vs `CLIENT_SECTION_RULES` (browser).
+5. **Server and browser completeness indicators can differ.** The server groups the customer price group and party type under Supply Chain and calculates completeness from saved fields and sign-offs. The modal groups those fields under Finance and supports temporary "mark complete" overrides. A recorded handoff keeps the request available for validation through these differences. See `SECTION_RULES` and `CLIENT_SECTION_RULES`.
 6. **The vendor row's stage is not rewritten** when `getRequests` recomputes the customer's stage.
 7. **A purely numeric IC code typed into the sheet** (e.g. `12345` instead of `ICT_…`) makes the dashboard fail to render (`r.id.toLowerCase is not a function`). The test harness found this. It cannot happen through the app, because the app enforces `ICT_`/`ICC_`, but it can happen through a manual edit of the sheet.
 8. **Saving does not detect concurrent edits.** The page sends the record's "last update" token only when someone validates, undoes a validation or reassigns, not when they save. The server's conflict check on save therefore never runs, and the last writer wins. Validation and reassignment are protected (the test journeys include a real reassignment conflict).
@@ -114,6 +114,8 @@ You asked for no visible change, so these existing issues were reproduced exactl
 Only one thing was removed: `readImportCol()` in the page. It was never called.
 
 ## 6. How "no change" was proven
+
+Run `node --test tests/validator-workflow.test.cjs` from this folder to check the current handoff and department-queue rules. The parity results below describe the original refactor.
 
 Both test suites run the **original** and the **refactored** code side by side on identical copies of a realistic database. The copies hold 9 requests covering every stage, Chain of 2 and Chain of 4, legacy 46-column rows, a missing counterpart column and a numeric IC code. The suites then compare everything observable.
 
@@ -147,7 +149,7 @@ They expect the original files in `../AppScript App/`, next to this folder, whic
 
 ## 7. Suggested next steps (each one a separate, visible change)
 
-1. Align the "complete" rules between server and browser (§5.5). This fixes the "stuck In Progress" requests.
+1. Align the completeness indicators between server and browser (§5.5).
 2. Send the "last update" token with saves too (§5.8), so two people editing the same request cannot silently overwrite each other.
-3. Fix the small issues in §5.1–5.4 and §5.7. Each is a one-class change.
+3. Fix the small issues in §5.1, §5.2, §5.4 and §5.7.
 4. Make the legacy helpers private once confirmed unused.

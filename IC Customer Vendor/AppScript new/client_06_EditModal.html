@@ -257,7 +257,9 @@
 
         EditForm.load(rec);
 
-        ['Req', 'Sc', 'Tax', 'Fin'].forEach(pref => AssigneeLabels.set(pref, rec[`${pref.toLowerCase()}_assignee`]));
+        Object.entries(VALIDATOR_DEPARTMENTS).forEach(([role, dept]) => {
+          AssigneeLabels.set(dept.prefix, DepartmentAssignments.email(rec, role));
+        });
 
         document.getElementById('modalRoleFilter').value = AppState.activeRole;
         EditModal.refresh();
@@ -337,15 +339,13 @@
 
         const completion = EditForm.completionState();
         let vendRecord = rec.vendorData || {};
-        const checkAssigned = (val) => val && String(val).trim().length > 0;
-        let hasAssignees = checkAssigned(rec.sc_assignee) || checkAssigned(rec.tax_assignee) || checkAssigned(rec.fin_assignee) || checkAssigned(vendRecord.sc_assignee) || checkAssigned(vendRecord.tax_assignee) || checkAssigned(vendRecord.fin_assignee);
         let reqCustDone = !!rec.req_validated_by;
         let reqVendDone = !!(rec.vendorData && rec.vendorData.req_validated_by);
 
         let submitBtn = document.getElementById('btnSubmitForValidation');
         if (submitBtn) {
           let allCompleted = CLIENT_SECTION_RULES.every(rule => completion[rule.key]);
-          submitBtn.style.display = Roles.canManage(userRole) && !hasAssignees && !isFullyValidated && allCompleted && reqCustDone && reqVendDone ? 'inline-block' : 'none';
+          submitBtn.style.display = Roles.canManage(userRole) && !DepartmentAssignments.allAssigned(rec) && !isFullyValidated && allCompleted && reqCustDone && reqVendDone ? 'inline-block' : 'none';
         }
 
         DEPARTMENT_SECTIONS.forEach(s => {

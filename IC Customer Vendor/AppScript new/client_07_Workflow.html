@@ -107,15 +107,14 @@
         return;
       }
 
-      let hasAssignees = !!(rec.sc_assignee || rec.tax_assignee || rec.fin_assignee || (rec.vendorData && (rec.vendorData.sc_assignee || rec.vendorData.tax_assignee || rec.vendorData.fin_assignee)));
-      if (department === 'requestor' && !hasAssignees) {
+      if (department === 'requestor' && !DepartmentAssignments.allAssigned(rec)) {
         let missingFields = EditForm.missingFields();
         if (missingFields.length > 0) {
           document.getElementById('successOverlayMessage').innerHTML = 'You have validated both Requestor sides, but <strong>setup data is still missing</strong>.<br><br>Please complete all required fields. Once complete, click the green <strong>"Submit to Validators"</strong> button at the bottom of the page.';
           Modals.successOverlay.show();
         } else {
           Toast.success('Both Requestor sections validated! Ready for submission.');
-          setTimeout(() => { Modals.submitValidation.show(); }, 600);
+          setTimeout(() => ValidatorSubmission.open(), 600);
         }
       } else {
         document.getElementById('successOverlayMessage').innerText = 'You have successfully validated both the Customer and Vendor sides!';
@@ -177,16 +176,11 @@
 
     static applyToRecord(department, res) {
       const rec = AppState.currentRecord;
-      const assigneeKey = `${department.split('-')[0]}_assignee`;
+      const assigneeKey = DepartmentAssignments.field(department);
       rec[assigneeKey] = res.newAssignee;
       rec.vendorData[assigneeKey] = res.newAssignee;
       rec.lastUpdateDate = res.newLastUpdateDate;
-      let prefix = department === 'supply-chain' ? 'Sc' : department === 'tax' ? 'Tax' : 'Fin';
-      let deptLbl = document.getElementById(`labelDept${prefix}Assignee`);
-      if (deptLbl) {
-        deptLbl.innerText = `Assigned: ${res.newAssignee.split('@')[0]}`;
-        deptLbl.classList.add('assigned');
-      }
+      AssigneeLabels.set(VALIDATOR_DEPARTMENTS[department].prefix, res.newAssignee);
       const index = AppState.requests.findIndex(r => r.id === rec.id && r.companyCode === rec.companyCode);
       if (index !== -1) AppState.requests[index] = { ...AppState.requests[index], ...rec };
     }
@@ -195,8 +189,11 @@
   /** "Submit to Validators": saves the form, assigns the three validators and e-mails them. */
   class ValidatorSubmission {
     static open() {
-      if (AppState.isProcessingAction) return;
-      ['submitScAssignee', 'submitTaxAssignee', 'submitFinAssignee'].forEach(id => { document.getElementById(id).value = ''; });
+      const rec = AppState.currentRecord;
+      if (AppState.isProcessingAction || !rec) return;
+      Object.entries(VALIDATOR_DEPARTMENTS).forEach(([role, dept]) => {
+        document.getElementById(`submit${dept.prefix}Assignee`).value = DepartmentAssignments.email(rec, role);
+      });
       Modals.submitValidation.show();
     }
 

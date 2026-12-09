@@ -1418,12 +1418,29 @@
       }
     }
 
+    const departmentLabels = { 'supply-chain': 'SC', tax: 'Tax', finance: 'Fin' };
+
+    function getDepartmentAssignee(rec, label) {
+      const key = label.toLowerCase() + '_assignee';
+      return String(rec[key] || '').trim() || String((rec.vendorData || {})[key] || '').trim();
+    }
+
+    function allDepartmentsAssigned(rec) {
+      return Object.values(departmentLabels).every(label => getDepartmentAssignee(rec, label));
+    }
+
+    function hasAssignedDraftWork(rec, role) {
+      const label = departmentLabels[role];
+      return label && getDepartmentAssignee(rec, label) &&
+        (rec.pendingActions.includes('Cust-' + label) || rec.pendingActions.includes('Vend-' + label));
+    }
+
     function updateDashboardStats() {
       let currentRole = currentActiveRole || 'all';
       let roleRequests = allRequests.filter(r => {
         let recStage = r.stage === 'Validated' ? 'Fully Validated' : r.stage;
         if (currentRole === 'all' || currentRole === 'requestor') return true;
-        if (recStage === 'In Progress') return false;
+        if (recStage === 'In Progress') return hasAssignedDraftWork(r, currentRole);
         if (recStage === 'Fully Validated' || recStage === 'Pending Activation in D365' || recStage === 'Activated in D365') return true;
         if (recStage === 'Pending Validation') {
           if (currentRole === 'supply-chain') return r.pendingActions.includes('Cust-SC') || r.pendingActions.includes('Vend-SC');
@@ -1504,8 +1521,9 @@
           if (btnElement) { btnElement.disabled = false; btnElement.innerHTML = originalHtml; }
           if (res.success) {
             showToast('Reassignment successful! An email has been sent.', 'success');
-            currentRecord[`${department.split('-')[0]}_assignee`] = res.newAssignee;
-            currentRecord.vendorData[`${department.split('-')[0]}_assignee`] = res.newAssignee;
+            const key = departmentLabels[department].toLowerCase() + '_assignee';
+            currentRecord[key] = res.newAssignee;
+            currentRecord.vendorData[key] = res.newAssignee;
             currentRecord.lastUpdateDate = res.newLastUpdateDate;
             let prefix = department === 'supply-chain' ? 'Sc' : department === 'tax' ? 'Tax' : 'Fin';
             let deptLbl = document.getElementById(`labelDept${prefix}Assignee`);
@@ -1902,7 +1920,7 @@
         safeSetVal('editVendAddrDistrict', vRec.addrDistrict || '');
 
         ['Req','Sc','Tax','Fin'].forEach(pref => {
-          let val = currentRecord[`${pref.toLowerCase()}_assignee`];
+          let val = getDepartmentAssignee(currentRecord, pref);
           let deptLbl = document.getElementById(`labelDept${pref}Assignee`);
           if (deptLbl) {
             if (val) {
@@ -1998,15 +2016,13 @@
         const vFinC = vFinM || (isValidField('editVendInvoiceAccount') && isValidField('editVendCostCenter') && isValidField('editVendCurrency') && isValidField('editVendTerms') && isValidField('editVendAccount') && isValidField('editVendGroupId') && isValidField('editVendPartyType') && isValidField('editVendPriceVendorGroupId') && isValidField('editVendPurchaseOrderPoolId'));
 
         let vendRecord = currentRecord.vendorData || {};
-        const checkAssigned = (val) => val && String(val).trim().length > 0;
-        let hasAssignees = checkAssigned(currentRecord.sc_assignee) || checkAssigned(currentRecord.tax_assignee) || checkAssigned(currentRecord.fin_assignee) || checkAssigned(vendRecord.sc_assignee) || checkAssigned(vendRecord.tax_assignee) || checkAssigned(vendRecord.fin_assignee);
         let reqCustDone = !!currentRecord.req_validated_by;
         let reqVendDone = !!(currentRecord.vendorData && currentRecord.vendorData.req_validated_by);
 
         let submitBtn = document.getElementById('btnSubmitForValidation');
         if (submitBtn) {
           let allCompleted = cReqC && vReqC && cScC && vScC && cTaxC && vTaxC && cFinC && vFinC;
-          submitBtn.style.display = (userRole === 'requestor' || userRole === 'all') && !hasAssignees && !isFullyValidated && allCompleted && reqCustDone && reqVendDone ? 'inline-block' : 'none';
+          submitBtn.style.display = (userRole === 'requestor' || userRole === 'all') && !allDepartmentsAssigned(currentRecord) && !isFullyValidated && allCompleted && reqCustDone && reqVendDone ? 'inline-block' : 'none';
         }
 
         updateDepartmentSectionUI('cust', 'requestor', 'CustReq', 'CustReq', currentRecord.req_validated_by, userRole, isFullyValidated, cReqC);
@@ -2178,15 +2194,14 @@
                       let vendDone = !!(currentRecord.vendorData && currentRecord.vendorData[prop]);
                       
                       if (custDone && vendDone) {
-                        let hasAssignees = !!(currentRecord.sc_assignee || currentRecord.tax_assignee || currentRecord.fin_assignee || (currentRecord.vendorData && (currentRecord.vendorData.sc_assignee || currentRecord.vendorData.tax_assignee || currentRecord.vendorData.fin_assignee)));
-                        if (department === 'requestor' && !hasAssignees) {
+                        if (department === 'requestor' && !allDepartmentsAssigned(currentRecord)) {
                           let missingFields = checkMissingFields();
                           if (missingFields.length > 0) {
                             document.getElementById('successOverlayMessage').innerHTML = 'You have validated both Requestor sides, but <strong>setup data is still missing</strong>.<br><br>Please complete all required fields. Once complete, click the green <strong>"Submit to Validators"</strong> button at the bottom of the page.';
                             successOverlayModalObj.show();
                           } else {
                             showToast('Both Requestor sections validated! Ready for submission.', 'success');
-                            setTimeout(() => { submitValidationModalObj.show(); }, 600);
+                            setTimeout(submitForValidation, 600);
                           }
                         } else {
                           document.getElementById('successOverlayMessage').innerText = 'You have successfully validated both the Customer and Vendor sides!';
@@ -2306,6 +2321,8 @@
           let matchesRole = false;
           if (currentRole === 'all' || currentRole === 'requestor') {
             matchesRole = true;
+          } else if (recStage === 'In Progress') {
+            matchesRole = hasAssignedDraftWork(r, currentRole);
           } else if (recStage === 'Fully Validated' || recStage === 'Pending Activation in D365' || recStage === 'Activated in D365') {
             matchesRole = true;
           } else if (recStage === 'Pending Validation') {
@@ -3568,12 +3585,11 @@
     // MISSING SUBMISSION TO VALIDATORS HANDLERS
     // ==========================================
     function submitForValidation() {
-      if (isProcessingAction) return;
+      if (isProcessingAction || !currentRecord) return;
 
-      // Clear previous modal inputs
-      document.getElementById('submitScAssignee').value = '';
-      document.getElementById('submitTaxAssignee').value = '';
-      document.getElementById('submitFinAssignee').value = '';
+      document.getElementById('submitScAssignee').value = getDepartmentAssignee(currentRecord, 'SC');
+      document.getElementById('submitTaxAssignee').value = getDepartmentAssignee(currentRecord, 'Tax');
+      document.getElementById('submitFinAssignee').value = getDepartmentAssignee(currentRecord, 'Fin');
 
       // Show the modal to collect emails
       submitValidationModalObj.show();

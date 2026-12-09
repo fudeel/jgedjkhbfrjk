@@ -276,6 +276,11 @@ function evaluateStage(rec, activeCustomerKeys, activeVendorKeys) {
   }
 
   if (rec.stage === "Fully Validated") return rec.stage;
+
+  // A submitted pair stays with the validators even if some fields still need work.
+  if (reqCustVal && reqVendVal && ["sc_assignee", "tax_assignee", "fin_assignee"].every(function(key) {
+    return getVal(rec[key]) || getVal(vend[key]);
+  })) return "Pending Validation";
   
   // Fallback if not 100% complete
   return "In Progress";
